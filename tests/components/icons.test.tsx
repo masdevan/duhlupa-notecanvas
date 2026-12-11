@@ -2,23 +2,61 @@ import { describe, expect, it } from "vitest";
 import { render } from "@testing-library/react";
 import IconChevronDown from "../../components/icons/chevron-down";
 import IconClose from "../../components/icons/close";
+import IconArrow from "../../components/icons/arrow";
+import IconCopy from "../../components/icons/copy";
+import IconCircle from "../../components/icons/circle";
+import IconDiamond from "../../components/icons/diamond";
+import IconDownload from "../../components/icons/download";
+import IconDraw from "../../components/icons/draw";
+import IconEllipse from "../../components/icons/ellipse";
+import IconEraser from "../../components/icons/eraser";
 import IconExclamationCircle from "../../components/icons/exclamation-circle";
+import IconHand from "../../components/icons/hand";
 import IconImage from "../../components/icons/image";
+import IconKeyboard from "../../components/icons/keyboard";
+import IconLine from "../../components/icons/line";
+import IconMore from "../../components/icons/more";
+import IconPen from "../../components/icons/pen";
 import IconPlus from "../../components/icons/plus";
+import IconRectangle from "../../components/icons/rectangle";
+import IconRedo from "../../components/icons/redo";
+import IconSelect from "../../components/icons/select";
 import IconSettings from "../../components/icons/settings";
 import IconTable from "../../components/icons/table";
 import IconTrash from "../../components/icons/trash";
+import IconText from "../../components/icons/text";
+import IconTriangle from "../../components/icons/triangle";
+import IconUndo from "../../components/icons/undo";
 import IconWrite from "../../components/icons/write";
 
 const icons = [
+  ["arrow", IconArrow],
   ["chevron-down", IconChevronDown],
+  ["circle", IconCircle],
   ["close", IconClose],
+  ["copy", IconCopy],
+  ["diamond", IconDiamond],
+  ["download", IconDownload],
+  ["draw", IconDraw],
+  ["ellipse", IconEllipse],
+  ["eraser", IconEraser],
   ["exclamation-circle", IconExclamationCircle],
+  ["hand", IconHand],
   ["image", IconImage],
+  ["keyboard", IconKeyboard],
+  ["line", IconLine],
+  ["more", IconMore],
+  ["pen", IconPen],
   ["plus", IconPlus],
+  ["rectangle", IconRectangle],
+  ["redo", IconRedo],
+  ["select", IconSelect],
   ["settings", IconSettings],
   ["table", IconTable],
+  ["text", IconText],
   ["trash", IconTrash],
+  ["triangle", IconTriangle],
+  ["undo", IconUndo],
   ["write", IconWrite],
 ] as const;
 

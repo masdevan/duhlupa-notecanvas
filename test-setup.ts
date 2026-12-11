@@ -31,6 +31,10 @@ class IntersectionObserverStub {
   disconnect() {}
 };
 
+Object.defineProperty(HTMLCanvasElement.prototype, "getContext", {
+  value: () => null,
+});
+
 afterEach(() => {
   cleanup();
   (globalThis as Record<string, unknown>).__intersectionObservers = [];

@@ -13,11 +13,12 @@ vi.mock("next/navigation", () => ({
 }));
 
 describe("Sidebar", () => {
-  it("renders write, table and gallery navigation", () => {
+  it("renders write, table, gallery and draw navigation", () => {
     render(<Sidebar />);
     expect(screen.getByLabelText("Write")).toBeInTheDocument();
     expect(screen.getByLabelText("Table")).toBeInTheDocument();
     expect(screen.getByLabelText("Gallery")).toBeInTheDocument();
+    expect(screen.getByLabelText("Draw")).toHaveAttribute("href", "/draw");
     expect(screen.getAllByAltText("Duhlupa").length).toBeGreaterThan(0);
   });
 
@@ -27,6 +28,7 @@ describe("Sidebar", () => {
     expect(screen.getByText("Write")).toBeInTheDocument();
     expect(screen.getByText("Table")).toBeInTheDocument();
     expect(screen.getByText("Gallery")).toBeInTheDocument();
+    expect(screen.getByText("Draw")).toBeInTheDocument();
   });
 
   it("closes the mobile menu when clicking outside", () => {

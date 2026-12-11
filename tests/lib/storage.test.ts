@@ -4,11 +4,13 @@ import {
   clearAllData,
   clearGalleryImages,
   countGalleryImages,
+  defaultDrawingState,
   defaultGalleryManifest,
   defaultState,
   defaultTablesState,
   importBackup,
   initStorage,
+  initialDrawingState,
   initialGalleryManifest,
   initialState,
   initialTablesState,
@@ -17,12 +19,39 @@ import {
   loadGalleryImages,
   loadWrapPreference,
   removeGalleryImages,
+  saveDrawingState,
   saveGalleryImages,
   saveState,
   saveTablesState,
   saveWrapPreference,
 } from "../../lib/storage";
-import type { AppState } from "../../lib/types";
+import type { AppState, DrawingState } from "../../lib/types";
+
+function sampleDrawingState(kind: "pen" | "rectangle"): DrawingState {
+  return {
+    drawings: [
+      {
+        id: 1,
+        name: "Sketch",
+        shapes: [
+          {
+            id: 1,
+            kind,
+            color: "#fff",
+            width: 4,
+            points: [
+              { x: 0, y: 0 },
+              { x: 10, y: 10 },
+            ],
+          },
+        ],
+        counter: 1,
+      },
+    ],
+    activeId: 1,
+    counter: 1,
+  };
+}
 
 function putRaw(key: string, value: unknown) {
   return new Promise<void>((resolve, reject) => {
@@ -331,6 +360,151 @@ describe("backup", () => {
     expect(isValidBackup(null)).toBe(false);
     expect(isValidBackup({ app: {}, tables: {}, wrap: "yes" })).toBe(false);
     expect(await importBackup({ nope: true })).toBeNull();
+  });
+
+  it("persists the drawings and reloads them", async () => {
+    const drawing = sampleDrawingState("rectangle");
+    expect(initialDrawingState()).toEqual(defaultDrawingState());
+    await saveDrawingState(drawing);
+    await initStorage();
+    expect(initialDrawingState()).toEqual(drawing);
+  });
+
+  it("ignores a corrupt stored drawing", async () => {
+    await putRaw("drawing", { shapes: [{ id: "x" }], counter: 1 });
+    await initStorage();
+    expect(initialDrawingState()).toEqual(defaultDrawingState());
+  });
+
+  it("ignores a stored drawing without any tab", async () => {
+    await putRaw("drawing", { drawings: [], activeId: 1, counter: 1 });
+    await initStorage();
+    expect(initialDrawingState()).toEqual(defaultDrawingState());
+  });
+
+  it("includes the drawings in a backup and restores them", async () => {
+    const drawing = sampleDrawingState("pen");
+    await saveDrawingState(drawing);
+    const backup = await buildBackup();
+    expect(backup.drawing).toEqual(drawing);
+    await clearAllData();
+    await importBackup(backup);
+    await initStorage();
+    expect(initialDrawingState()).toEqual(drawing);
+  });
+
+  it("rejects backups with a malformed drawing key", () => {
+    const bad = {
+      app: defaultState(),
+      tables: defaultTablesState(),
+      wrap: false,
+      drawing: {
+        drawings: [{ id: 1, name: "x", counter: 1, shapes: [{ id: 1, kind: "star" }] }],
+        activeId: 1,
+        counter: 1,
+      },
+    };
+    expect(isValidBackup(bad)).toBe(false);
+  });
+
+  it("persists text shapes with their text", async () => {
+    const drawing = sampleDrawingState("pen");
+    drawing.drawings[0].shapes = [
+      {
+        id: 1,
+        kind: "text",
+        color: "#fff",
+        width: 4,
+        points: [{ x: 5, y: 6 }],
+        text: "hello\nworld",
+      },
+    ];
+    await saveDrawingState(drawing);
+    await initStorage();
+    expect(initialDrawingState()).toEqual(drawing);
+  });
+
+  it("persists a custom text font size", async () => {
+    const drawing = sampleDrawingState("pen");
+    drawing.drawings[0].shapes = [
+      {
+        id: 1,
+        kind: "text",
+        color: "#fff",
+        width: 4,
+        fontSize: 64,
+        points: [{ x: 0, y: 0 }],
+        text: "big",
+      },
+    ];
+    await saveDrawingState(drawing);
+    await initStorage();
+    expect(initialDrawingState().drawings[0].shapes[0].fontSize).toBe(64);
+  });
+
+  it("ignores a stored shape with a non numeric font size", async () => {
+    await putRaw("drawing", {
+      drawings: [
+        {
+          id: 1,
+          name: "x",
+          counter: 1,
+          shapes: [
+            {
+              id: 1,
+              kind: "text",
+              color: "#fff",
+              width: 4,
+              fontSize: "big",
+              text: "a",
+              points: [{ x: 0, y: 0 }],
+            },
+          ],
+        },
+      ],
+      activeId: 1,
+      counter: 1,
+    });
+    await initStorage();
+    expect(initialDrawingState()).toEqual(defaultDrawingState());
+  });
+
+  it("persists the newer shape kinds", async () => {
+    const drawing = sampleDrawingState("pen");
+    drawing.drawings[0].shapes = ["arrow", "diamond", "triangle"].map(
+      (kind, index) => ({
+        id: index + 1,
+        kind: kind as "arrow" | "diamond" | "triangle",
+        color: "#fff",
+        width: 2,
+        points: [
+          { x: 0, y: 0 },
+          { x: 10, y: 10 },
+        ],
+      }),
+    );
+    await saveDrawingState(drawing);
+    await initStorage();
+    expect(initialDrawingState()).toEqual(drawing);
+  });
+
+  it("ignores a stored text shape that has no text", async () => {
+    await putRaw("drawing", {
+      drawings: [
+        {
+          id: 1,
+          name: "x",
+          counter: 1,
+          shapes: [
+            { id: 1, kind: "text", color: "#fff", width: 4, points: [{ x: 0, y: 0 }] },
+          ],
+        },
+      ],
+      activeId: 1,
+      counter: 1,
+    });
+    await initStorage();
+    expect(initialDrawingState()).toEqual(defaultDrawingState());
   });
 
   it("rejects backups with a malformed images key", () => {

@@ -1,5 +1,9 @@
+import { createDrawingState } from "./drawing-tabs";
 import type {
   AppState,
+  DrawingShape,
+  DrawingState,
+  DrawingTab,
   GalleryImage,
   GalleryManifest,
   GalleryState,
@@ -16,6 +20,17 @@ const TABLES_KEY = "tables";
 const WRAP_KEY = "wrap";
 const IMAGES_KEY = "images";
 const IMAGE_PREFIX = "image:";
+const DRAWING_KEY = "drawing";
+const DRAWING_KINDS = [
+  "pen",
+  "line",
+  "arrow",
+  "rectangle",
+  "diamond",
+  "ellipse",
+  "triangle",
+  "text",
+];
 
 type TabsData = Pick<AppState, "tabs" | "activeId" | "counter" | "wrapWidth">;
 type SettingsData = Pick<
@@ -31,6 +46,7 @@ let tabsCache: TabsData | null = null;
 let tablesCache: TablesState | null = null;
 let galleryCache: GalleryManifest | null = null;
 let wrapCache: boolean | null = null;
+let drawingCache: DrawingState | null = null;
 let writeQueue: Promise<void> = Promise.resolve();
 let dbPromise: Promise<IDBDatabase> | null = null;
 
@@ -305,6 +321,73 @@ export function saveTablesState(next: TablesState): Promise<void> {
   return enqueueWrite(() => idbPut(TABLES_KEY, next));
 }
 
+function isValidDrawingShape(value: unknown): value is DrawingShape {
+  if (!value || typeof value !== "object") {
+    return false;
+  }
+  const shape = value as Record<string, unknown>;
+  return (
+    typeof shape.id === "number" &&
+    typeof shape.kind === "string" &&
+    DRAWING_KINDS.includes(shape.kind) &&
+    typeof shape.color === "string" &&
+    typeof shape.width === "number" &&
+    (shape.text === undefined || typeof shape.text === "string") &&
+    (shape.fontSize === undefined || typeof shape.fontSize === "number") &&
+    (shape.kind !== "text" || typeof shape.text === "string") &&
+    Array.isArray(shape.points) &&
+    shape.points.length > 0 &&
+    shape.points.every((point) => {
+      if (!point || typeof point !== "object") {
+        return false;
+      }
+      const { x, y } = point as Record<string, unknown>;
+      return typeof x === "number" && typeof y === "number";
+    })
+  );
+}
+
+function isValidDrawingTab(value: unknown): value is DrawingTab {
+  if (!value || typeof value !== "object") {
+    return false;
+  }
+  const tab = value as Record<string, unknown>;
+  return (
+    typeof tab.id === "number" &&
+    typeof tab.name === "string" &&
+    typeof tab.counter === "number" &&
+    Array.isArray(tab.shapes) &&
+    tab.shapes.every(isValidDrawingShape)
+  );
+}
+
+function isValidDrawingState(value: unknown): value is DrawingState {
+  if (!value || typeof value !== "object") {
+    return false;
+  }
+  const state = value as Record<string, unknown>;
+  return (
+    Array.isArray(state.drawings) &&
+    state.drawings.length > 0 &&
+    state.drawings.every(isValidDrawingTab) &&
+    typeof state.activeId === "number" &&
+    typeof state.counter === "number"
+  );
+}
+
+export function defaultDrawingState(): DrawingState {
+  return createDrawingState();
+}
+
+export function initialDrawingState(): DrawingState {
+  return drawingCache ?? defaultDrawingState();
+}
+
+export function saveDrawingState(next: DrawingState): Promise<void> {
+  drawingCache = next;
+  return enqueueWrite(() => idbPut(DRAWING_KEY, next));
+}
+
 function isValidGalleryState(value: unknown): value is GalleryState {
   if (!value || typeof value !== "object") {
     return false;
@@ -444,6 +527,7 @@ export type BackupData = {
   tables: TablesState;
   wrap: boolean;
   images?: GalleryState;
+  drawing?: DrawingState;
 };
 
 export async function buildBackup(): Promise<BackupData> {
@@ -455,6 +539,7 @@ export async function buildBackup(): Promise<BackupData> {
       images: await loadAllGalleryImages(),
       counter: initialGalleryManifest().counter,
     },
+    drawing: initialDrawingState(),
   };
 }
 
@@ -470,7 +555,8 @@ export function isValidBackup(value: unknown): boolean {
     isValidState(backup.app) &&
     isValidTablesState(backup.tables) &&
     typeof backup.wrap === "boolean" &&
-    (backup.images === undefined || isValidGalleryState(backup.images))
+    (backup.images === undefined || isValidGalleryState(backup.images)) &&
+    (backup.drawing === undefined || isValidDrawingState(backup.drawing))
   );
 }
 
@@ -492,20 +578,25 @@ export async function importBackup(value: unknown): Promise<AppState | null> {
   if (isValidGalleryState(backup.images)) {
     await saveGalleryImages(backup.images.images, [], backup.images.counter);
   }
+  if (isValidDrawingState(backup.drawing)) {
+    await saveDrawingState(backup.drawing);
+  }
   return backup.app;
 }
 
 export async function initStorage() {
   await writeQueue;
-  const [tabs, tables, wrap, images] = await Promise.all([
+  const [tabs, tables, wrap, images, drawing] = await Promise.all([
     idbGet(TABS_KEY),
     idbGet(TABLES_KEY),
     idbGet(WRAP_KEY),
     idbGet(IMAGES_KEY),
+    idbGet(DRAWING_KEY),
   ]);
   tabsCache = isValidTabsData(tabs) ? tabs : null;
   tablesCache = normalizeTablesState(tables);
   wrapCache = typeof wrap === "boolean" ? wrap : null;
+  drawingCache = isValidDrawingState(drawing) ? drawing : null;
   if (isValidManifest(images)) {
     galleryCache = images;
     return;
@@ -527,6 +618,7 @@ export async function clearAllData() {
   tablesCache = null;
   galleryCache = null;
   wrapCache = null;
+  drawingCache = null;
   try {
     localStorage.removeItem(SETTINGS_KEY);
   } catch {}

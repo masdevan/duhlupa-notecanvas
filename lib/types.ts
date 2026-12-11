@@ -34,6 +34,58 @@ export type GalleryManifest = {
   counter: number;
 };
 
+export type DrawingPoint = {
+  x: number;
+  y: number;
+};
+
+export type DrawingBounds = {
+  minX: number;
+  minY: number;
+  maxX: number;
+  maxY: number;
+};
+
+export type DrawingShapeKind =
+  | "pen"
+  | "line"
+  | "arrow"
+  | "rectangle"
+  | "diamond"
+  | "ellipse"
+  | "triangle"
+  | "text";
+
+export type DrawingTool =
+  | DrawingShapeKind
+  | "circle"
+  | "eraser"
+  | "hand"
+  | "select";
+
+export type DrawingShape = {
+  id: number;
+  kind: DrawingShapeKind;
+  color: string;
+  width: number;
+  points: DrawingPoint[];
+  text?: string;
+  fontSize?: number;
+};
+
+export type DrawingTab = {
+  id: number;
+  name: string;
+  shapes: DrawingShape[];
+  counter: number;
+};
+
+export type DrawingState = {
+  drawings: DrawingTab[];
+  activeId: number;
+  counter: number;
+};
+
 export type AppState = {
   tabs: Tab[];
   activeId: number;

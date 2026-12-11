@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import IconDraw from "./icons/draw";
 import IconExclamationCircle from "./icons/exclamation-circle";
 import IconImage from "./icons/image";
 import IconTable from "./icons/table";
@@ -12,6 +13,7 @@ const VIEWS = [
   { href: "/", label: "Write", icon: IconWrite },
   { href: "/table", label: "Table", icon: IconTable },
   { href: "/gallery", label: "Gallery", icon: IconImage },
+  { href: "/draw", label: "Draw", icon: IconDraw },
   { href: "/landing", label: "Landing", icon: IconExclamationCircle },
 ] as const;
 
