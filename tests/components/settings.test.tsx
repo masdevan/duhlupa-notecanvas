@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import Settings from "../../components/settings";
 import { clearAllData } from "../../lib/storage";
 
@@ -37,7 +37,7 @@ describe("Settings", () => {
     render(<Settings />);
     fireEvent.click(await screen.findByLabelText("Settings"));
     fireEvent.click(await screen.findByText("Export data"));
-    expect(createObjectURL).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(createObjectURL).toHaveBeenCalledTimes(1));
     vi.unstubAllGlobals();
   });
 });
