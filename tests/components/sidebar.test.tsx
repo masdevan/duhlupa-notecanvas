@@ -19,6 +19,7 @@ describe("Sidebar", () => {
     expect(screen.getByLabelText("Table")).toBeInTheDocument();
     expect(screen.getByLabelText("Gallery")).toBeInTheDocument();
     expect(screen.getByLabelText("Draw")).toHaveAttribute("href", "/draw");
+    expect(screen.getByLabelText("Record")).toHaveAttribute("href", "/record");
     expect(screen.getAllByAltText("Duhlupa").length).toBeGreaterThan(0);
   });
 
@@ -29,6 +30,7 @@ describe("Sidebar", () => {
     expect(screen.getByText("Table")).toBeInTheDocument();
     expect(screen.getByText("Gallery")).toBeInTheDocument();
     expect(screen.getByText("Draw")).toBeInTheDocument();
+    expect(screen.getByText("Record")).toBeInTheDocument();
   });
 
   it("closes the mobile menu when clicking outside", () => {

@@ -3,19 +3,24 @@ import { render } from "@testing-library/react";
 import IconChevronDown from "../../components/icons/chevron-down";
 import IconClose from "../../components/icons/close";
 import IconArrow from "../../components/icons/arrow";
+import IconArrowLeft from "../../components/icons/arrow-left";
 import IconCopy from "../../components/icons/copy";
 import IconCircle from "../../components/icons/circle";
 import IconDiamond from "../../components/icons/diamond";
 import IconDownload from "../../components/icons/download";
 import IconDraw from "../../components/icons/draw";
 import IconEllipse from "../../components/icons/ellipse";
+import IconFolder from "../../components/icons/folder";
 import IconEraser from "../../components/icons/eraser";
 import IconExclamationCircle from "../../components/icons/exclamation-circle";
 import IconHand from "../../components/icons/hand";
 import IconImage from "../../components/icons/image";
 import IconKeyboard from "../../components/icons/keyboard";
 import IconLine from "../../components/icons/line";
+import IconMic from "../../components/icons/mic";
 import IconMore from "../../components/icons/more";
+import IconPause from "../../components/icons/pause";
+import IconPlay from "../../components/icons/play";
 import IconPen from "../../components/icons/pen";
 import IconPlus from "../../components/icons/plus";
 import IconRectangle from "../../components/icons/rectangle";
@@ -24,6 +29,7 @@ import IconSelect from "../../components/icons/select";
 import IconSettings from "../../components/icons/settings";
 import IconTable from "../../components/icons/table";
 import IconTrash from "../../components/icons/trash";
+import IconStop from "../../components/icons/stop";
 import IconText from "../../components/icons/text";
 import IconTriangle from "../../components/icons/triangle";
 import IconUndo from "../../components/icons/undo";
@@ -31,6 +37,7 @@ import IconWrite from "../../components/icons/write";
 
 const icons = [
   ["arrow", IconArrow],
+  ["arrow-left", IconArrowLeft],
   ["chevron-down", IconChevronDown],
   ["circle", IconCircle],
   ["close", IconClose],
@@ -40,12 +47,16 @@ const icons = [
   ["draw", IconDraw],
   ["ellipse", IconEllipse],
   ["eraser", IconEraser],
+  ["folder", IconFolder],
   ["exclamation-circle", IconExclamationCircle],
   ["hand", IconHand],
   ["image", IconImage],
   ["keyboard", IconKeyboard],
   ["line", IconLine],
+  ["mic", IconMic],
   ["more", IconMore],
+  ["pause", IconPause],
+  ["play", IconPlay],
   ["pen", IconPen],
   ["plus", IconPlus],
   ["rectangle", IconRectangle],
@@ -53,6 +64,7 @@ const icons = [
   ["select", IconSelect],
   ["settings", IconSettings],
   ["table", IconTable],
+  ["stop", IconStop],
   ["text", IconText],
   ["trash", IconTrash],
   ["triangle", IconTriangle],

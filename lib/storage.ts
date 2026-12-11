@@ -1,4 +1,17 @@
+import {
+  clearCustomColors,
+  isHexColor,
+  loadCustomColors,
+  normalizeCustomColors,
+  saveCustomColors,
+} from "./draw-colors";
+import {
+  arrayBufferToBase64,
+  base64ToArrayBuffer,
+  isArrayBuffer,
+} from "./audio-encoding";
 import { createDrawingState } from "./drawing-tabs";
+import { createRecordingsState, isValidRecordingsState } from "./recordings";
 import type {
   AppState,
   DrawingShape,
@@ -7,6 +20,8 @@ import type {
   GalleryImage,
   GalleryManifest,
   GalleryState,
+  RecordingsState,
+  StoredAudio,
   Tab,
   TablesState,
   TableTab,
@@ -21,6 +36,8 @@ const WRAP_KEY = "wrap";
 const IMAGES_KEY = "images";
 const IMAGE_PREFIX = "image:";
 const DRAWING_KEY = "drawing";
+const RECORDINGS_KEY = "recordings";
+const AUDIO_PREFIX = "recording-audio:";
 const DRAWING_KINDS = [
   "pen",
   "line",
@@ -47,6 +64,7 @@ let tablesCache: TablesState | null = null;
 let galleryCache: GalleryManifest | null = null;
 let wrapCache: boolean | null = null;
 let drawingCache: DrawingState | null = null;
+let recordingsCache: RecordingsState | null = null;
 let writeQueue: Promise<void> = Promise.resolve();
 let dbPromise: Promise<IDBDatabase> | null = null;
 
@@ -375,6 +393,127 @@ function isValidDrawingState(value: unknown): value is DrawingState {
   );
 }
 
+function audioKey(id: number) {
+  return `${AUDIO_PREFIX}${id}`;
+}
+
+function isValidStoredAudio(value: unknown): value is StoredAudio {
+  if (!value || typeof value !== "object") {
+    return false;
+  }
+  const audio = value as Record<string, unknown>;
+  return (
+    typeof audio.id === "number" &&
+    typeof audio.mimeType === "string" &&
+    isArrayBuffer(audio.data)
+  );
+}
+
+export function defaultRecordingsState(): RecordingsState {
+  return createRecordingsState();
+}
+
+export function initialRecordingsState(): RecordingsState {
+  return recordingsCache ?? defaultRecordingsState();
+}
+
+export function saveRecordingsState(next: RecordingsState): Promise<void> {
+  recordingsCache = next;
+  return enqueueWrite(() => idbPut(RECORDINGS_KEY, next));
+}
+
+export function saveRecordingAudio(audio: StoredAudio): Promise<void> {
+  return enqueueWrite(() => idbPut(audioKey(audio.id), audio));
+}
+
+export async function loadRecordingAudio(
+  id: number,
+): Promise<StoredAudio | null> {
+  await writeQueue;
+  const value = await idbGet(audioKey(id));
+  return isValidStoredAudio(value) ? value : null;
+}
+
+export function removeRecordingAudio(ids: number[]): Promise<void> {
+  if (ids.length === 0) {
+    return Promise.resolve();
+  }
+  return enqueueWrite(async () => {
+    const db = await openDb();
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(STORE, "readwrite");
+      const store = tx.objectStore(STORE);
+      for (const id of ids) {
+        store.delete(audioKey(id));
+      }
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  });
+}
+
+export type BackupAudio = {
+  id: number;
+  mimeType: string;
+  data: string;
+};
+
+export type RecordingsBackup = {
+  state: RecordingsState;
+  audio: BackupAudio[];
+};
+
+function isValidRecordingsBackup(value: unknown): value is RecordingsBackup {
+  if (!value || typeof value !== "object") {
+    return false;
+  }
+  const backup = value as Record<string, unknown>;
+  return (
+    isValidRecordingsState(backup.state) &&
+    Array.isArray(backup.audio) &&
+    backup.audio.every((entry) => {
+      if (!entry || typeof entry !== "object") {
+        return false;
+      }
+      const audio = entry as Record<string, unknown>;
+      return (
+        typeof audio.id === "number" &&
+        typeof audio.mimeType === "string" &&
+        typeof audio.data === "string"
+      );
+    })
+  );
+}
+
+async function buildRecordingsBackup(): Promise<RecordingsBackup> {
+  const state = initialRecordingsState();
+  const stored = await Promise.all(
+    state.recordings.map((recording) => loadRecordingAudio(recording.id)),
+  );
+  const audio = stored
+    .filter((entry): entry is StoredAudio => entry !== null)
+    .map((entry) => ({
+      id: entry.id,
+      mimeType: entry.mimeType,
+      data: arrayBufferToBase64(entry.data),
+    }));
+  return { state, audio };
+}
+
+async function restoreRecordings(backup: RecordingsBackup): Promise<void> {
+  await removeRecordingAudio(
+    initialRecordingsState().recordings.map((recording) => recording.id),
+  );
+  for (const entry of backup.audio) {
+    await saveRecordingAudio({
+      id: entry.id,
+      mimeType: entry.mimeType,
+      data: base64ToArrayBuffer(entry.data),
+    });
+  }
+  await saveRecordingsState(backup.state);
+}
+
 export function defaultDrawingState(): DrawingState {
   return createDrawingState();
 }
@@ -528,6 +667,8 @@ export type BackupData = {
   wrap: boolean;
   images?: GalleryState;
   drawing?: DrawingState;
+  drawColors?: string[];
+  recordings?: RecordingsBackup;
 };
 
 export async function buildBackup(): Promise<BackupData> {
@@ -540,6 +681,8 @@ export async function buildBackup(): Promise<BackupData> {
       counter: initialGalleryManifest().counter,
     },
     drawing: initialDrawingState(),
+    drawColors: loadCustomColors(),
+    recordings: await buildRecordingsBackup(),
   };
 }
 
@@ -556,7 +699,12 @@ export function isValidBackup(value: unknown): boolean {
     isValidTablesState(backup.tables) &&
     typeof backup.wrap === "boolean" &&
     (backup.images === undefined || isValidGalleryState(backup.images)) &&
-    (backup.drawing === undefined || isValidDrawingState(backup.drawing))
+    (backup.drawing === undefined || isValidDrawingState(backup.drawing)) &&
+    (backup.drawColors === undefined ||
+      (Array.isArray(backup.drawColors) &&
+        backup.drawColors.every(isHexColor))) &&
+    (backup.recordings === undefined ||
+      isValidRecordingsBackup(backup.recordings))
   );
 }
 
@@ -581,22 +729,30 @@ export async function importBackup(value: unknown): Promise<AppState | null> {
   if (isValidDrawingState(backup.drawing)) {
     await saveDrawingState(backup.drawing);
   }
+  if (Array.isArray(backup.drawColors)) {
+    saveCustomColors(normalizeCustomColors(backup.drawColors));
+  }
+  if (isValidRecordingsBackup(backup.recordings)) {
+    await restoreRecordings(backup.recordings);
+  }
   return backup.app;
 }
 
 export async function initStorage() {
   await writeQueue;
-  const [tabs, tables, wrap, images, drawing] = await Promise.all([
+  const [tabs, tables, wrap, images, drawing, recordings] = await Promise.all([
     idbGet(TABS_KEY),
     idbGet(TABLES_KEY),
     idbGet(WRAP_KEY),
     idbGet(IMAGES_KEY),
     idbGet(DRAWING_KEY),
+    idbGet(RECORDINGS_KEY),
   ]);
   tabsCache = isValidTabsData(tabs) ? tabs : null;
   tablesCache = normalizeTablesState(tables);
   wrapCache = typeof wrap === "boolean" ? wrap : null;
   drawingCache = isValidDrawingState(drawing) ? drawing : null;
+  recordingsCache = isValidRecordingsState(recordings) ? recordings : null;
   if (isValidManifest(images)) {
     galleryCache = images;
     return;
@@ -619,9 +775,11 @@ export async function clearAllData() {
   galleryCache = null;
   wrapCache = null;
   drawingCache = null;
+  recordingsCache = null;
   try {
     localStorage.removeItem(SETTINGS_KEY);
   } catch {}
+  clearCustomColors();
   await enqueueWrite(idbClear);
 }
 

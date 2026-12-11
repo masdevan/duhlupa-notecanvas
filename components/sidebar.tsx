@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import IconDraw from "./icons/draw";
 import IconExclamationCircle from "./icons/exclamation-circle";
 import IconImage from "./icons/image";
+import IconMic from "./icons/mic";
 import IconTable from "./icons/table";
 import IconWrite from "./icons/write";
 
@@ -14,6 +15,7 @@ const VIEWS = [
   { href: "/table", label: "Table", icon: IconTable },
   { href: "/gallery", label: "Gallery", icon: IconImage },
   { href: "/draw", label: "Draw", icon: IconDraw },
+  { href: "/record", label: "Record", icon: IconMic },
   { href: "/landing", label: "Landing", icon: IconExclamationCircle },
 ] as const;
 

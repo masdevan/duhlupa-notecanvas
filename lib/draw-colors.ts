@@ -21,19 +21,30 @@ export function addCustomColor(
   );
 }
 
+export function normalizeCustomColors(value: unknown): string[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+  return value
+    .filter(isHexColor)
+    .map((color) => color.toLowerCase())
+    .slice(0, MAX_CUSTOM_COLORS);
+}
+
 export function loadCustomColors(): string[] {
   try {
-    const parsed: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "[]");
-    if (!Array.isArray(parsed)) {
-      return [];
-    }
-    return parsed
-      .filter(isHexColor)
-      .map((color) => color.toLowerCase())
-      .slice(0, MAX_CUSTOM_COLORS);
+    return normalizeCustomColors(
+      JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "[]"),
+    );
   } catch {
     return [];
   }
+}
+
+export function clearCustomColors() {
+  try {
+    localStorage.removeItem(STORAGE_KEY);
+  } catch {}
 }
 
 export function saveCustomColors(colors: string[]) {

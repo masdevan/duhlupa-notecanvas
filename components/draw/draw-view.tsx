@@ -114,7 +114,10 @@ export default function DrawView() {
       setShortcutsOpen(false);
       setPendingCloseId(null);
       setRenamingId(null);
-      initStorage().then(loadStoredDrawing);
+      initStorage().then(() => {
+        loadStoredDrawing();
+        setCustomColors(loadCustomColors());
+      });
     }
     window.addEventListener("duhlupa-data-changed", reload);
     return () => window.removeEventListener("duhlupa-data-changed", reload);

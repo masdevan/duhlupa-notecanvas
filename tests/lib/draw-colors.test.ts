@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   addCustomColor,
+  clearCustomColors,
   isHexColor,
   loadCustomColors,
+  normalizeCustomColors,
   saveCustomColors,
 } from "../../lib/draw-colors";
 
@@ -54,6 +56,31 @@ describe("draw colors", () => {
   it("saves and loads custom colors", () => {
     saveCustomColors(["#123456", "#abcdef"]);
     expect(loadCustomColors()).toEqual(["#123456", "#abcdef"]);
+  });
+
+  it("normalizes a list of colors", () => {
+    expect(normalizeCustomColors(["#ABCDEF", "bad", 3, "#123456"])).toEqual([
+      "#abcdef",
+      "#123456",
+    ]);
+    expect(normalizeCustomColors("not a list")).toEqual([]);
+    expect(normalizeCustomColors(undefined)).toEqual([]);
+  });
+
+  it("limits a normalized list to the most recent colors", () => {
+    const many = Array.from(
+      { length: 12 },
+      (_, index) => `#0000${index.toString(16).padStart(2, "0")}`,
+    );
+    expect(normalizeCustomColors(many)).toHaveLength(7);
+    expect(normalizeCustomColors(many)[0]).toBe("#000000");
+  });
+
+  it("clears the saved custom colors", () => {
+    saveCustomColors(["#123456"]);
+    clearCustomColors();
+    expect(loadCustomColors()).toEqual([]);
+    expect(localStorage.getItem("duhlupa-draw-colors")).toBeNull();
   });
 
   it("loads nothing when nothing was saved", () => {

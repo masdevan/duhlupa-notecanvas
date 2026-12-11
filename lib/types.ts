@@ -97,3 +97,32 @@ export type AppState = {
   letterSpacing: number;
   contentPosition: "left" | "right";
 };
+
+export type RecordingFolder = {
+  id: number;
+  name: string;
+  createdAt: number;
+};
+
+export type Recording = {
+  id: number;
+  folderId: number;
+  name: string;
+  createdAt: number;
+  durationMs: number;
+  mimeType: string;
+  size: number;
+};
+
+export type RecordingsState = {
+  folders: RecordingFolder[];
+  recordings: Recording[];
+  folderCounter: number;
+  recordingCounter: number;
+};
+
+export type StoredAudio = {
+  id: number;
+  mimeType: string;
+  data: ArrayBuffer;
+};

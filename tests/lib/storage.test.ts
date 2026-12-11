@@ -5,26 +5,35 @@ import {
   clearGalleryImages,
   countGalleryImages,
   defaultDrawingState,
+  defaultRecordingsState,
   defaultGalleryManifest,
   defaultState,
   defaultTablesState,
   importBackup,
   initStorage,
   initialDrawingState,
+  initialRecordingsState,
   initialGalleryManifest,
   initialState,
   initialTablesState,
   isValidBackup,
   isValidState,
   loadGalleryImages,
+  loadRecordingAudio,
   loadWrapPreference,
   removeGalleryImages,
+  removeRecordingAudio,
   saveDrawingState,
   saveGalleryImages,
+  saveRecordingAudio,
+  saveRecordingsState,
   saveState,
   saveTablesState,
   saveWrapPreference,
 } from "../../lib/storage";
+import { arrayBufferToBase64 } from "../../lib/audio-encoding";
+import { loadCustomColors, saveCustomColors } from "../../lib/draw-colors";
+import { addFolder, addRecording, createRecordingsState } from "../../lib/recordings";
 import type { AppState, DrawingState } from "../../lib/types";
 
 function sampleDrawingState(kind: "pen" | "rectangle"): DrawingState {
@@ -51,6 +60,21 @@ function sampleDrawingState(kind: "pen" | "rectangle"): DrawingState {
     activeId: 1,
     counter: 1,
   };
+}
+
+function bytes(...values: number[]): ArrayBuffer {
+  return new Uint8Array(values).buffer;
+}
+
+function sampleRecordings() {
+  let state = addFolder(createRecordingsState(), "Meetings", 1);
+  state = addRecording(state, 1, {
+    durationMs: 2000,
+    mimeType: "audio/webm",
+    size: 3,
+    createdAt: 10,
+  });
+  return state;
 }
 
 function putRaw(key: string, value: unknown) {
@@ -391,6 +415,224 @@ describe("backup", () => {
     await importBackup(backup);
     await initStorage();
     expect(initialDrawingState()).toEqual(drawing);
+  });
+
+  it("clears the drawings together with all other data", async () => {
+    await saveDrawingState(sampleDrawingState("pen"));
+    await initStorage();
+    expect(initialDrawingState().drawings[0].name).toBe("Sketch");
+    await clearAllData();
+    expect(initialDrawingState()).toEqual(defaultDrawingState());
+    await initStorage();
+    expect(initialDrawingState()).toEqual(defaultDrawingState());
+  });
+
+  it("keeps the current drawing when a backup has no drawing key", async () => {
+    const drawing = sampleDrawingState("pen");
+    await saveDrawingState(drawing);
+    await importBackup({
+      app: defaultState(),
+      tables: defaultTablesState(),
+      wrap: false,
+    });
+    await initStorage();
+    expect(initialDrawingState()).toEqual(drawing);
+  });
+
+  it("includes the custom draw colors in a backup and restores them", async () => {
+    saveCustomColors(["#123456", "#abcdef"]);
+    const backup = await buildBackup();
+    expect(backup.drawColors).toEqual(["#123456", "#abcdef"]);
+    await clearAllData();
+    expect(loadCustomColors()).toEqual([]);
+    await importBackup(backup);
+    expect(loadCustomColors()).toEqual(["#123456", "#abcdef"]);
+  });
+
+  it("exports an empty color list when no custom colors were saved", async () => {
+    const backup = await buildBackup();
+    expect(backup.drawColors).toEqual([]);
+  });
+
+  it("clears the custom draw colors together with all other data", async () => {
+    saveCustomColors(["#123456"]);
+    await clearAllData();
+    expect(loadCustomColors()).toEqual([]);
+  });
+
+  it("keeps the current custom colors when a backup has no color key", async () => {
+    saveCustomColors(["#123456"]);
+    await importBackup({
+      app: defaultState(),
+      tables: defaultTablesState(),
+      wrap: false,
+    });
+    expect(loadCustomColors()).toEqual(["#123456"]);
+  });
+
+  it("replaces the custom colors with the ones from the backup", async () => {
+    saveCustomColors(["#111111"]);
+    await importBackup({
+      app: defaultState(),
+      tables: defaultTablesState(),
+      wrap: false,
+      drawColors: ["#ABCDEF"],
+    });
+    expect(loadCustomColors()).toEqual(["#abcdef"]);
+  });
+
+  it("rejects backups with malformed custom colors", () => {
+    const base = {
+      app: defaultState(),
+      tables: defaultTablesState(),
+      wrap: false,
+    };
+    expect(isValidBackup({ ...base, drawColors: ["#123456", "red"] })).toBe(false);
+    expect(isValidBackup({ ...base, drawColors: "#123456" })).toBe(false);
+    expect(isValidBackup({ ...base, drawColors: [] })).toBe(true);
+  });
+
+  it("starts with no folders or recordings", () => {
+    expect(initialRecordingsState()).toEqual(defaultRecordingsState());
+    expect(initialRecordingsState().folders).toEqual([]);
+  });
+
+  it("persists the folders and recordings and reloads them", async () => {
+    const state = sampleRecordings();
+    await saveRecordingsState(state);
+    await initStorage();
+    expect(initialRecordingsState()).toEqual(state);
+  });
+
+  it("ignores a corrupt stored recordings state", async () => {
+    await putRaw("recordings", { folders: [{ id: "x" }] });
+    await initStorage();
+    expect(initialRecordingsState()).toEqual(defaultRecordingsState());
+  });
+
+  it("saves and loads the audio of a recording", async () => {
+    await saveRecordingAudio({ id: 1, mimeType: "audio/webm", data: bytes(1, 2, 3) });
+    const audio = await loadRecordingAudio(1);
+    expect(audio?.mimeType).toBe("audio/webm");
+    expect(Array.from(new Uint8Array(audio!.data))).toEqual([1, 2, 3]);
+  });
+
+  it("keeps the audio of different recordings apart", async () => {
+    await saveRecordingAudio({ id: 1, mimeType: "audio/webm", data: bytes(1) });
+    await saveRecordingAudio({ id: 2, mimeType: "audio/mp4", data: bytes(2, 2) });
+    expect((await loadRecordingAudio(1))?.mimeType).toBe("audio/webm");
+    expect((await loadRecordingAudio(2))?.data.byteLength).toBe(2);
+  });
+
+  it("loads nothing for a recording that has no audio", async () => {
+    expect(await loadRecordingAudio(404)).toBeNull();
+  });
+
+  it("ignores stored audio that is malformed", async () => {
+    await putRaw("recording-audio:7", { id: 7, mimeType: "audio/webm", data: "text" });
+    expect(await loadRecordingAudio(7)).toBeNull();
+  });
+
+  it("removes the audio of the given recordings only", async () => {
+    await saveRecordingAudio({ id: 1, mimeType: "audio/webm", data: bytes(1) });
+    await saveRecordingAudio({ id: 2, mimeType: "audio/webm", data: bytes(2) });
+    await removeRecordingAudio([1]);
+    expect(await loadRecordingAudio(1)).toBeNull();
+    expect(await loadRecordingAudio(2)).not.toBeNull();
+  });
+
+  it("removes nothing when no ids are given", async () => {
+    await saveRecordingAudio({ id: 1, mimeType: "audio/webm", data: bytes(1) });
+    await removeRecordingAudio([]);
+    expect(await loadRecordingAudio(1)).not.toBeNull();
+  });
+
+  it("clears the recordings and their audio together with all other data", async () => {
+    await saveRecordingsState(sampleRecordings());
+    await saveRecordingAudio({ id: 1, mimeType: "audio/webm", data: bytes(1) });
+    await clearAllData();
+    expect(initialRecordingsState()).toEqual(defaultRecordingsState());
+    expect(await loadRecordingAudio(1)).toBeNull();
+    await initStorage();
+    expect(initialRecordingsState()).toEqual(defaultRecordingsState());
+  });
+
+  it("includes the recordings and their audio in a backup", async () => {
+    await saveRecordingsState(sampleRecordings());
+    await saveRecordingAudio({ id: 1, mimeType: "audio/webm", data: bytes(1, 2, 3) });
+    const backup = await buildBackup();
+    expect(backup.recordings?.state).toEqual(sampleRecordings());
+    expect(backup.recordings?.audio).toEqual([
+      { id: 1, mimeType: "audio/webm", data: arrayBufferToBase64(bytes(1, 2, 3)) },
+    ]);
+  });
+
+  it("leaves out recordings whose audio is missing from the backup audio", async () => {
+    await saveRecordingsState(sampleRecordings());
+    const backup = await buildBackup();
+    expect(backup.recordings?.state.recordings).toHaveLength(1);
+    expect(backup.recordings?.audio).toEqual([]);
+  });
+
+  it("restores the recordings and audio from a backup", async () => {
+    await saveRecordingsState(sampleRecordings());
+    await saveRecordingAudio({ id: 1, mimeType: "audio/webm", data: bytes(1, 2, 3) });
+    const backup = await buildBackup();
+    await clearAllData();
+    await importBackup(backup);
+    await initStorage();
+    expect(initialRecordingsState()).toEqual(sampleRecordings());
+    const audio = await loadRecordingAudio(1);
+    expect(Array.from(new Uint8Array(audio!.data))).toEqual([1, 2, 3]);
+  });
+
+  it("removes the audio of recordings that the backup replaces", async () => {
+    await saveRecordingsState(sampleRecordings());
+    await saveRecordingAudio({ id: 1, mimeType: "audio/webm", data: bytes(9) });
+    await importBackup({
+      app: defaultState(),
+      tables: defaultTablesState(),
+      wrap: false,
+      recordings: { state: createRecordingsState(), audio: [] },
+    });
+    expect(initialRecordingsState().recordings).toEqual([]);
+    expect(await loadRecordingAudio(1)).toBeNull();
+  });
+
+  it("keeps the current recordings when a backup has no recordings key", async () => {
+    await saveRecordingsState(sampleRecordings());
+    await saveRecordingAudio({ id: 1, mimeType: "audio/webm", data: bytes(1) });
+    await importBackup({ app: defaultState(), tables: defaultTablesState(), wrap: false });
+    await initStorage();
+    expect(initialRecordingsState()).toEqual(sampleRecordings());
+    expect(await loadRecordingAudio(1)).not.toBeNull();
+  });
+
+  it("rejects backups with malformed recordings", () => {
+    const base = { app: defaultState(), tables: defaultTablesState(), wrap: false };
+    expect(isValidBackup({ ...base, recordings: "x" })).toBe(false);
+    expect(isValidBackup({ ...base, recordings: { state: {}, audio: [] } })).toBe(false);
+    expect(
+      isValidBackup({ ...base, recordings: { state: createRecordingsState(), audio: "x" } }),
+    ).toBe(false);
+    expect(
+      isValidBackup({
+        ...base,
+        recordings: { state: createRecordingsState(), audio: [{ id: 1, mimeType: "a" }] },
+      }),
+    ).toBe(false);
+    expect(
+      isValidBackup({
+        ...base,
+        recordings: { state: createRecordingsState(), audio: [null] },
+      }),
+    ).toBe(false);
+    expect(
+      isValidBackup({
+        ...base,
+        recordings: { state: createRecordingsState(), audio: [] },
+      }),
+    ).toBe(true);
   });
 
   it("rejects backups with a malformed drawing key", () => {

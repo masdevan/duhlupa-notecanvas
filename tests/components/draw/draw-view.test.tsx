@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import DrawView from "../../../components/draw/draw-view";
 import { CANVAS_BOUNDS } from "../../../lib/drawing-bounds";
 import {
@@ -1070,6 +1070,61 @@ describe("DrawView", () => {
     const canvas = await renderView();
     expect(canvas).toHaveClass("touch-none", "select-none");
     expect(canvas).toHaveClass("[-webkit-touch-callout:none]");
+  });
+
+  it("reloads the drawings when the data was changed elsewhere", async () => {
+    await renderView();
+    expect(screen.queryByText("Restored")).not.toBeInTheDocument();
+    await saveDrawingState({
+      drawings: [{ id: 1, name: "Restored", shapes: [], counter: 0 }],
+      activeId: 1,
+      counter: 1,
+    });
+    await act(async () => {
+      window.dispatchEvent(new Event("duhlupa-data-changed"));
+    });
+    expect(await screen.findByText("Restored")).toBeInTheDocument();
+  });
+
+  it("reloads the custom colors when the data was changed elsewhere", async () => {
+    await renderView();
+    fireEvent.click(screen.getByLabelText("Color"));
+    expect(screen.queryByLabelText("Color #336699")).not.toBeInTheDocument();
+    fireEvent.keyDown(window, { key: "Escape" });
+    localStorage.setItem("duhlupa-draw-colors", JSON.stringify(["#336699"]));
+    await act(async () => {
+      window.dispatchEvent(new Event("duhlupa-data-changed"));
+    });
+    fireEvent.click(screen.getByLabelText("Color"));
+    expect(await screen.findByLabelText("Color #336699")).toBeInTheDocument();
+  });
+
+  it("drops the custom colors when all data was cleared", async () => {
+    localStorage.setItem("duhlupa-draw-colors", JSON.stringify(["#336699"]));
+    await renderView();
+    fireEvent.click(screen.getByLabelText("Color"));
+    expect(screen.getByLabelText("Color #336699")).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: "Escape" });
+    await act(async () => {
+      await clearAllData();
+      window.dispatchEvent(new Event("duhlupa-data-changed"));
+    });
+    fireEvent.click(screen.getByLabelText("Color"));
+    await waitFor(() =>
+      expect(screen.queryByLabelText("Color #336699")).not.toBeInTheDocument(),
+    );
+  });
+
+  it("shows an empty canvas after all data was cleared", async () => {
+    const canvas = await renderView();
+    drag(canvas, { x: 10, y: 10 }, { x: 60, y: 40 });
+    expect(hasDrawing()).toBe(true);
+    await act(async () => {
+      await clearAllData();
+      window.dispatchEvent(new Event("duhlupa-data-changed"));
+    });
+    await screen.findByText("Drawing 1");
+    expect(hasDrawing()).toBe(false);
   });
 
   it("pans with two fingers instead of drawing", async () => {
