@@ -1,7 +1,7 @@
 import { makeUniqueFileNames, sanitizeFileName } from "./download";
 import { loadVideoData } from "./storage";
 import { getVideoExtension } from "./videos";
-import type { VideoClip, VideoFolder } from "./types";
+import type { StoredVideo, VideoClip, VideoFolder } from "./types";
 import { createZip } from "./zip";
 
 export class VideoExportError extends Error {
@@ -35,7 +35,7 @@ export async function exportVideoFolder(
   if (clips.length === 0) {
     throw new VideoExportError();
   }
-  const stored = [];
+  const stored: StoredVideo[] = [];
   for (const clip of clips) {
     const data = await loadVideoData(clip.id);
     if (!data) {

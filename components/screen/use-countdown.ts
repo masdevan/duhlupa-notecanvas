@@ -51,7 +51,12 @@ export function useCountdown(): Countdown {
 
   const cancel = useCallback(() => finish(false), [finish]);
 
-  useEffect(() => cancel, [cancel]);
+  useEffect(
+    () => () => {
+      cancel();
+    },
+    [cancel],
+  );
 
   return { left, run, cancel };
 }

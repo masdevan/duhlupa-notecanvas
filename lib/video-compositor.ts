@@ -196,7 +196,7 @@ export function computeLogoRect(
   canvasWidth: number,
   canvasHeight: number,
   placement: Placement,
-  size: CameraSize,
+  size: LogoSize,
 ): Rect {
   const side = Math.round(
     Math.min(canvasWidth, canvasHeight) * LOGO_SIZE_RATIOS[size],

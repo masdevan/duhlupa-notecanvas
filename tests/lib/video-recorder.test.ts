@@ -27,6 +27,8 @@ import {
   isVideoRecordingSupported,
   pickVideoMimeType,
   startVideoRecording,
+  type ActiveVideoRecording,
+  type VideoRecordingHandlers,
 } from "../../lib/video-recorder";
 
 vi.mock("../../lib/media-capture", () => ({
@@ -156,6 +158,17 @@ function settings(patch: Partial<CaptureSettings> = {}): CaptureSettings {
 }
 
 const handlers = () => ({ onInterrupted: vi.fn() });
+
+async function record(
+  config: CaptureSettings,
+  recordingHandlers: VideoRecordingHandlers,
+): Promise<ActiveVideoRecording> {
+  const active = await startVideoRecording(config, recordingHandlers);
+  if (!active) {
+    throw new Error("recording was cancelled");
+  }
+  return active;
+}
 
 let compositeTrack: FakeTrack;
 let captureStream: Mock<(fps: number) => unknown>;
@@ -470,7 +483,7 @@ describe("video recorder", () => {
   it("burns the elapsed time into the frames when the timer is on", async () => {
     vi.useFakeTimers();
     wireSources(createSources());
-    const active = await startVideoRecording(settings({ timer: true }), handlers());
+    const active = await record(settings({ timer: true }), handlers());
     expect(vi.mocked(drawComposite).mock.calls[0][1].timer?.text).toBe("0:00");
     vi.advanceTimersByTime(65_000);
     tick?.();
@@ -531,7 +544,7 @@ describe("video recorder", () => {
 
   it("records straight away without a countdown handler", async () => {
     wireSources(createSources());
-    const active = await startVideoRecording(settings(), handlers());
+    const active = await record(settings(), handlers());
     expect(active).not.toBeNull();
     expect(FakeMediaRecorder.instances[0].state).toBe("recording");
   });
@@ -592,7 +605,7 @@ describe("video recorder", () => {
       track: mixedTrack as unknown as MediaStreamTrack,
       close: closeMix,
     });
-    const active = await startVideoRecording(
+    const active = await record(
       settings({ camera: false, systemAudio: true }),
       handlers(),
     );
@@ -629,7 +642,7 @@ describe("video recorder", () => {
     vi.useFakeTimers();
     const sources = createSources();
     wireSources(sources);
-    const active = await startVideoRecording(settings(), handlers());
+    const active = await record(settings(), handlers());
     vi.advanceTimersByTime(4000);
     const result = await active.stop();
     expect(result.mimeType).toBe("video/webm;codecs=vp9,opus");
@@ -643,7 +656,7 @@ describe("video recorder", () => {
 
   it("stops drawing frames before the recorder stops", async () => {
     wireSources(createSources());
-    const active = await startVideoRecording(settings(), handlers());
+    const active = await record(settings(), handlers());
     const recorder = FakeMediaRecorder.instances[0];
     const order: string[] = [];
     stopTicker.mockImplementation(() => order.push("ticker"));
@@ -659,7 +672,7 @@ describe("video recorder", () => {
   it("saves what was recorded when the recorder never reports it stopped", async () => {
     vi.useFakeTimers();
     wireSources(createSources());
-    const active = await startVideoRecording(settings(), handlers());
+    const active = await record(settings(), handlers());
     const recorder = FakeMediaRecorder.instances[0];
     recorder.stop = () => {
       recorder.state = "inactive";
@@ -675,7 +688,7 @@ describe("video recorder", () => {
     vi.useFakeTimers();
     const sources = createSources();
     wireSources(sources);
-    const active = await startVideoRecording(settings(), handlers());
+    const active = await record(settings(), handlers());
     const recorder = FakeMediaRecorder.instances[0];
     recorder.stop = () => {
       recorder.state = "inactive";
@@ -691,14 +704,14 @@ describe("video recorder", () => {
   it("uses the fallback type when the recorder reports none", async () => {
     FakeMediaRecorder.supported = [];
     wireSources(createSources());
-    const active = await startVideoRecording(settings({ camera: false }), handlers());
+    const active = await record(settings({ camera: false }), handlers());
     expect((await active.stop()).mimeType).toBe("video/webm");
   });
 
   it("rejects stopping a recorder that already stopped", async () => {
     const sources = createSources();
     wireSources(sources);
-    const active = await startVideoRecording(settings({ camera: false }), handlers());
+    const active = await record(settings({ camera: false }), handlers());
     FakeMediaRecorder.instances[0].state = "inactive";
     await expect(active.stop()).rejects.toMatchObject({ code: "unavailable" });
     sources.screen.tracks.forEach((track) => expect(track.stop).toHaveBeenCalled());
@@ -707,7 +720,7 @@ describe("video recorder", () => {
   it("rejects when the recorder reports an error", async () => {
     const sources = createSources();
     wireSources(sources);
-    const active = await startVideoRecording(settings({ camera: false }), handlers());
+    const active = await record(settings({ camera: false }), handlers());
     const recorder = FakeMediaRecorder.instances[0];
     recorder.stop = () => recorder.onerror?.();
     await expect(active.stop()).rejects.toMatchObject({ code: "unavailable" });
@@ -717,7 +730,7 @@ describe("video recorder", () => {
   it("cancels without producing a recording", async () => {
     const sources = createSources();
     wireSources(sources);
-    const active = await startVideoRecording(settings(), handlers());
+    const active = await record(settings(), handlers());
     const recorder = FakeMediaRecorder.instances[0];
     active.cancel();
     expect(recorder.state).toBe("inactive");
@@ -742,7 +755,7 @@ describe("video recorder", () => {
     const sources = createSources();
     wireSources(sources);
     const onInterrupted = vi.fn();
-    const active = await startVideoRecording(settings(), { onInterrupted });
+    const active = await record(settings(), { onInterrupted });
     await active.stop();
     sources.screen.tracks[0].emit("ended");
     expect(onInterrupted).not.toHaveBeenCalled();
