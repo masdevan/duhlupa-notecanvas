@@ -31,6 +31,17 @@ describe("ScreenHeader", () => {
     expect(props.onBack).toHaveBeenCalledTimes(1);
   });
 
+  it("keeps the bar and buttons compact on every screen", () => {
+    const { container } = render(<ScreenHeader creating={false} locked={false} onCreate={vi.fn()} onBack={vi.fn()} />);
+    expect(container.firstElementChild).toHaveClass("h-9");
+    expect(screen.getByRole("button", { name: "New recording" })).toHaveClass("h-6", "px-2");
+  });
+
+  it("keeps the back button compact", () => {
+    renderHeader({ creating: true });
+    expect(screen.getByLabelText("Back to videos")).toHaveClass("h-7", "w-7");
+  });
+
   it("disables back while locked", () => {
     const props = renderHeader({ creating: true, locked: true });
     expect(screen.getByLabelText("Back to videos")).toBeDisabled();

@@ -80,7 +80,7 @@ function ToolbarButton({
       title={label}
       disabled={disabled}
       onClick={onClick}
-      className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-sm text-foreground transition-colors hover:bg-tab-active disabled:cursor-default disabled:opacity-30 disabled:hover:bg-transparent md:h-8 md:w-8"
+      className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-sm text-foreground transition-colors hover:bg-tab-active disabled:cursor-default disabled:opacity-30 disabled:hover:bg-transparent"
     >
       {children}
     </button>
@@ -95,7 +95,7 @@ function ColorSwatch({ value, selected, onPick }: ColorSwatchProps) {
       aria-checked={selected}
       aria-label={`Color ${value}`}
       onClick={() => onPick(value)}
-      className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-sm hover:bg-tab-active md:h-8 md:w-8"
+      className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-sm hover:bg-tab-active"
     >
       <span
         style={{ backgroundColor: value }}
@@ -144,7 +144,7 @@ export default function DrawToolbar({
   const ShapeIcon = shownShape.icon;
 
   return (
-    <div className="flex min-h-11 shrink-0 flex-wrap items-center gap-1 border-b border-t border-edge bg-[#0c0c0c] px-2 py-1 md:h-10 md:flex-nowrap md:px-3 md:py-0">
+    <div className="flex min-h-9 shrink-0 flex-wrap items-center gap-1 border-b border-t border-edge bg-[#0c0c0c] px-2 py-0.5 md:h-10 md:flex-nowrap md:px-3 md:py-0">
       <ToolbarDropdown label="Tools" active={modeActive} trigger={<ModeIcon />}>
         {(close) => (
           <div className="w-40">

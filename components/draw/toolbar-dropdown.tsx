@@ -91,7 +91,7 @@ export default function ToolbarDropdown({
         data-active={active}
         disabled={disabled}
         onClick={() => setOpen((current) => !current)}
-        className={`flex h-10 cursor-pointer items-center gap-1 rounded-sm px-2 text-foreground transition-colors hover:bg-tab-active disabled:cursor-default disabled:opacity-30 disabled:hover:bg-transparent md:h-8 ${
+        className={`flex h-8 cursor-pointer items-center gap-1 rounded-sm px-2 text-foreground transition-colors hover:bg-tab-active disabled:cursor-default disabled:opacity-30 disabled:hover:bg-transparent ${
           open || active ? "bg-tab-active" : ""
         }`}
       >

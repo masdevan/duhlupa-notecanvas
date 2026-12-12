@@ -30,7 +30,7 @@ export default function CustomColorInput({
   return (
     <label
       title="Custom color"
-      className="relative flex h-10 w-10 cursor-pointer items-center justify-center rounded-sm hover:bg-tab-active md:h-8 md:w-8"
+      className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-sm hover:bg-tab-active"
     >
       <span
         style={{ background: RAINBOW }}

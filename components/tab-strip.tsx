@@ -403,7 +403,7 @@ export default function TabStrip({
           event.preventDefault();
         }
       }}
-      className={`tab-strip no-scrollbar flex h-10 select-none items-stretch gap-px overflow-x-auto overscroll-x-contain bg-tab-bar pl-9 sm:h-9 md:pl-0 ${
+      className={`tab-strip no-scrollbar flex h-9 select-none items-stretch gap-px overflow-x-auto overscroll-x-contain bg-tab-bar pl-9 md:pl-0 ${
         dragVisual
           ? "cursor-grabbing touch-none"
           : "cursor-grab touch-pan-x"

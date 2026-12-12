@@ -76,24 +76,23 @@ describe("RecordHeader", () => {
     expect(props.onBack).not.toHaveBeenCalled();
   });
 
-  it("keeps finger sized buttons on touch screens of any width", () => {
+  it("keeps the icon buttons compact on every screen", () => {
     renderHeader({ folderName: "Meetings" });
     for (const label of ["Back to folders", "Download folder", "Delete folder"]) {
       const button = screen.getByLabelText(label);
-      expect(button).toHaveClass("h-10", "w-10");
-      expect(button.className).not.toMatch(/(^|\s)md:h-/);
-      expect(button).toHaveClass("[@media(pointer:fine)]:h-8", "[@media(pointer:fine)]:w-8");
+      expect(button).toHaveClass("h-7", "w-7");
+      expect(button.className).not.toMatch(/(^|\s)(md|\[@media)[^\s]*:h-/);
     }
   });
 
-  it("keeps a finger sized new folder button on touch screens of any width", () => {
+  it("keeps the new folder button compact on every screen", () => {
     renderHeader();
     const button = screen.getByRole("button", { name: "New folder" });
-    expect(button).toHaveClass("h-10", "[@media(pointer:fine)]:h-6");
-    expect(button.className).not.toMatch(/(^|\s)md:h-/);
+    expect(button).toHaveClass("h-6", "px-2");
+    expect(button.className).not.toMatch(/(^|\s)(md|\[@media)[^\s]*:h-/);
   });
 
-  it("only becomes compact for a precise pointer", () => {
+  it("uses a compact bar height on every screen", () => {
     const { container } = render(
       <RecordHeader
         folderName={null}
@@ -105,7 +104,7 @@ describe("RecordHeader", () => {
         onDeleteFolder={vi.fn()}
       />,
     );
-    expect(container.firstElementChild).toHaveClass("h-11", "[@media(pointer:fine)]:h-10");
+    expect(container.firstElementChild).toHaveClass("h-9");
   });
 
   it("leaves room for the mobile menu button", () => {
