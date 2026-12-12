@@ -45,7 +45,7 @@ export default function GalleryGrid({
     <>
       <div
         ref={gridRef}
-        className="grid grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-3 p-3 pb-6 sm:grid-cols-[repeat(auto-fill,minmax(180px,1fr))]"
+        className="grid grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-3 p-3 pb-16 sm:grid-cols-[repeat(auto-fill,minmax(180px,1fr))]"
       >
         {images.map((image) => (
           <div

@@ -20,6 +20,7 @@ import IconLine from "../../components/icons/line";
 import IconCamera from "../../components/icons/camera";
 import IconMic from "../../components/icons/mic";
 import IconScreen from "../../components/icons/screen";
+import IconTimer from "../../components/icons/timer";
 import IconMore from "../../components/icons/more";
 import IconPause from "../../components/icons/pause";
 import IconPlay from "../../components/icons/play";
@@ -58,6 +59,7 @@ const icons = [
   ["mic", IconMic],
   ["camera", IconCamera],
   ["screen", IconScreen],
+  ["timer", IconTimer],
   ["more", IconMore],
   ["pause", IconPause],
   ["play", IconPlay],

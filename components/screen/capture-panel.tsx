@@ -20,7 +20,6 @@ type CapturePanelProps = {
   onSettingsChange: (settings: CaptureSettings) => void;
   onStart: () => void;
   onStop: () => void;
-  onCancel: () => void;
 };
 
 export default function CapturePanel({
@@ -33,7 +32,6 @@ export default function CapturePanel({
   onSettingsChange,
   onStart,
   onStop,
-  onCancel,
 }: CapturePanelProps) {
   const idle = status === "idle";
   const preview = useCameraPreview(idle && supported && usesCamera(settings));
@@ -47,7 +45,6 @@ export default function CapturePanel({
       supported={supported}
       onStart={onStart}
       onStop={onStop}
-      onCancel={onCancel}
     />
   );
 
@@ -59,6 +56,7 @@ export default function CapturePanel({
             settings={settings}
             stream={preview.stream}
             cameraFailed={preview.failed}
+            onPlacementChange={(patch) => onSettingsChange({ ...settings, ...patch })}
           />
         )}
         {controls}

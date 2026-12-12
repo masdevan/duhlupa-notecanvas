@@ -5,9 +5,13 @@ const DENIED_ERROR_NAMES = [
   "SecurityError",
   "PermissionDeniedError",
 ];
-const CAMERA_IDEAL_WIDTH = 1280;
-const CAMERA_IDEAL_HEIGHT = 720;
+const BUBBLE_CAMERA_WIDTH = 1280;
+const BUBBLE_CAMERA_HEIGHT = 720;
+const FULL_CAMERA_WIDTH = 1920;
+const FULL_CAMERA_HEIGHT = 1080;
 const SCREEN_FRAME_RATE = 30;
+const SCREEN_IDEAL_WIDTH = 1920;
+const SCREEN_IDEAL_HEIGHT = 1080;
 
 type AudioContextConstructor = typeof AudioContext;
 
@@ -44,7 +48,11 @@ export function stopStream(stream: MediaStream | null) {
 export async function openScreen(systemAudio: boolean): Promise<MediaStream> {
   try {
     return await navigator.mediaDevices.getDisplayMedia({
-      video: { frameRate: { ideal: SCREEN_FRAME_RATE } },
+      video: {
+        frameRate: { ideal: SCREEN_FRAME_RATE },
+        width: { ideal: SCREEN_IDEAL_WIDTH },
+        height: { ideal: SCREEN_IDEAL_HEIGHT },
+      },
       audio: systemAudio,
     });
   } catch (error) {
@@ -52,12 +60,19 @@ export async function openScreen(systemAudio: boolean): Promise<MediaStream> {
   }
 }
 
-export async function openCamera(): Promise<MediaStream> {
+export async function openCamera(
+  fullResolution = false,
+  portrait = false,
+): Promise<MediaStream> {
+  const long = fullResolution ? FULL_CAMERA_WIDTH : BUBBLE_CAMERA_WIDTH;
+  const short = fullResolution ? FULL_CAMERA_HEIGHT : BUBBLE_CAMERA_HEIGHT;
+  const flip = fullResolution && portrait;
   try {
     return await navigator.mediaDevices.getUserMedia({
       video: {
-        width: { ideal: CAMERA_IDEAL_WIDTH },
-        height: { ideal: CAMERA_IDEAL_HEIGHT },
+        width: { ideal: flip ? short : long },
+        height: { ideal: flip ? long : short },
+        frameRate: { ideal: SCREEN_FRAME_RATE },
         facingMode: "user",
       },
     });

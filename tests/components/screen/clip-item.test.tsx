@@ -5,6 +5,7 @@ import type { VideoClip } from "../../../lib/types";
 
 const clip: VideoClip = {
   id: 1,
+  folderId: 1,
   name: "Demo",
   createdAt: new Date(2026, 11, 11, 9, 30).getTime(),
   durationMs: 65_000,

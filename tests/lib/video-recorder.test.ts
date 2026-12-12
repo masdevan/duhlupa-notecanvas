@@ -21,6 +21,7 @@ import {
   openMicrophone,
   openScreen,
 } from "../../lib/media-capture";
+import { loadLogoImage } from "../../lib/logo-image";
 import { drawComposite } from "../../lib/video-compositor";
 import {
   isVideoRecordingSupported,
@@ -40,6 +41,8 @@ vi.mock("../../lib/media-capture", () => ({
 }));
 
 vi.mock("../../lib/frame-ticker", () => ({ startFrameTicker: vi.fn() }));
+
+vi.mock("../../lib/logo-image", () => ({ loadLogoImage: vi.fn() }));
 
 vi.mock("../../lib/video-compositor", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../lib/video-compositor")>();
@@ -178,6 +181,11 @@ describe("video recorder", () => {
     vi.mocked(mixAudioTracks).mockReset();
     vi.mocked(drawComposite).mockReset();
     vi.mocked(startFrameTicker).mockReset();
+    vi.mocked(loadLogoImage).mockReset();
+    vi.mocked(loadLogoImage).mockResolvedValue({
+      naturalWidth: 200,
+      naturalHeight: 100,
+    } as HTMLImageElement);
 
     compositeTrack = createTrack("video");
     captureStream = vi.fn<(fps: number) => unknown>(
@@ -222,6 +230,19 @@ describe("video recorder", () => {
     expect(isVideoRecordingSupported()).toBe(false);
   });
 
+  it("prefers hardware friendly H.264 in MP4 over VP8 and VP9", () => {
+    FakeMediaRecorder.supported = [
+      "video/webm;codecs=vp9,opus",
+      "video/webm;codecs=vp8,opus",
+      "video/mp4;codecs=avc1.640028,mp4a.40.2",
+    ];
+    expect(pickVideoMimeType()).toBe("video/mp4;codecs=avc1.640028,mp4a.40.2");
+    FakeMediaRecorder.supported = ["video/webm;codecs=h264,opus", "video/webm;codecs=vp9,opus"];
+    expect(pickVideoMimeType()).toBe("video/webm;codecs=vp9,opus");
+    FakeMediaRecorder.supported = ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus"];
+    expect(pickVideoMimeType()).toBe("video/webm;codecs=vp8,opus");
+  });
+
   it("picks the most preferred supported video type", () => {
     expect(pickVideoMimeType()).toBe("video/webm;codecs=vp9,opus");
     FakeMediaRecorder.supported = ["video/mp4"];
@@ -263,14 +284,10 @@ describe("video recorder", () => {
     await startVideoRecording(settings({ camera: false }), handlers());
     const recorder = FakeMediaRecorder.instances[0];
     expect(openCamera).not.toHaveBeenCalled();
-    expect(captureStream).not.toHaveBeenCalled();
-    expect(recorder.stream.tracks).toEqual([
-      sources.screen.tracks[0],
-      sources.microphone.tracks[0],
-    ]);
+    expect(recorder.stream.tracks).toEqual([compositeTrack, sources.microphone.tracks[0]]);
     expect(recorder.options).toEqual({
       mimeType: "video/webm;codecs=vp9,opus",
-      videoBitsPerSecond: 2_500_000,
+      videoBitsPerSecond: 6_000_000,
     });
     expect(recorder.startArgs).toEqual([1000]);
   });
@@ -280,16 +297,119 @@ describe("video recorder", () => {
     wireSources(sources);
     await startVideoRecording(settings({ camera: false, microphone: false }), handlers());
     expect(openMicrophone).not.toHaveBeenCalled();
-    expect(FakeMediaRecorder.instances[0].stream.tracks).toEqual([
-      sources.screen.tracks[0],
-    ]);
+    expect(FakeMediaRecorder.instances[0].stream.tracks).toEqual([compositeTrack]);
+  });
+
+  it("draws the screen alone at full HD when the camera is off", async () => {
+    wireSources(createSources());
+    await startVideoRecording(settings({ camera: false }), handlers());
+    const input = vi.mocked(drawComposite).mock.calls[0][1];
+    expect(input.camera).toBeNull();
+    expect(input).toMatchObject({ canvasWidth: 1920, canvasHeight: 1080 });
+  });
+
+  it("scales a smaller screen up to full HD", async () => {
+    vi.spyOn(HTMLVideoElement.prototype, "videoWidth", "get").mockReturnValue(1366);
+    vi.spyOn(HTMLVideoElement.prototype, "videoHeight", "get").mockReturnValue(768);
+    wireSources(createSources());
+    await startVideoRecording(settings({ camera: false }), handlers());
+    expect(vi.mocked(drawComposite).mock.calls[0][1]).toMatchObject({
+      canvasWidth: 1920,
+      canvasHeight: 1080,
+    });
+  });
+
+  it("records a portrait canvas when portrait is chosen", async () => {
+    vi.spyOn(HTMLVideoElement.prototype, "videoWidth", "get").mockReturnValue(1920);
+    vi.spyOn(HTMLVideoElement.prototype, "videoHeight", "get").mockReturnValue(1080);
+    wireSources(createSources());
+    await startVideoRecording(settings({ camera: false, aspect: "portrait" }), handlers());
+    expect(vi.mocked(drawComposite).mock.calls[0][1]).toMatchObject({
+      canvasWidth: 1080,
+      canvasHeight: 1920,
+    });
+  });
+
+  it("keeps a tall screen tall in auto mode", async () => {
+    vi.spyOn(HTMLVideoElement.prototype, "videoWidth", "get").mockReturnValue(400);
+    vi.spyOn(HTMLVideoElement.prototype, "videoHeight", "get").mockReturnValue(800);
+    wireSources(createSources());
+    await startVideoRecording(settings({ camera: false }), handlers());
+    expect(vi.mocked(drawComposite).mock.calls[0][1]).toMatchObject({
+      canvasWidth: 960,
+      canvasHeight: 1920,
+    });
+  });
+
+  it("does not stretch the screen over the canvas", async () => {
+    wireSources(createSources());
+    await startVideoRecording(settings({ camera: false }), handlers());
+    expect(vi.mocked(drawComposite).mock.calls[0][1].fillCanvas).toBe(false);
+  });
+
+  it("crops a camera only recording to the chosen ratio", async () => {
+    wireSources(createSources());
+    await startVideoRecording(settings({ source: "camera", aspect: "portrait" }), handlers());
+    expect(startFrameTicker).toHaveBeenCalled();
+    expect(FakeMediaRecorder.instances[0].stream.tracks[0]).toBe(compositeTrack);
+    const input = vi.mocked(drawComposite).mock.calls[0][1];
+    expect(input).toMatchObject({ canvasWidth: 1080, canvasHeight: 1920, fillCanvas: true });
+    expect(input.camera).toBeNull();
+  });
+
+  it("asks for a portrait camera when a camera only video is portrait", async () => {
+    wireSources(createSources());
+    await startVideoRecording(settings({ source: "camera", aspect: "portrait" }), handlers());
+    expect(openCamera).toHaveBeenCalledWith(true, true);
+  });
+
+  it("asks for a landscape camera when the video is landscape", async () => {
+    wireSources(createSources());
+    await startVideoRecording(settings({ source: "camera", aspect: "landscape" }), handlers());
+    expect(openCamera).toHaveBeenCalledWith(true, false);
+  });
+
+  it("follows the shape of a phone screen in auto mode", async () => {
+    const original = { width: window.screen.width, height: window.screen.height };
+    Object.defineProperty(window.screen, "width", { value: 390, configurable: true });
+    Object.defineProperty(window.screen, "height", { value: 844, configurable: true });
+    wireSources(createSources());
+    await startVideoRecording(settings({ source: "camera" }), handlers());
+    expect(openCamera).toHaveBeenCalledWith(true, true);
+    Object.defineProperty(window.screen, "width", { value: original.width, configurable: true });
+    Object.defineProperty(window.screen, "height", { value: original.height, configurable: true });
+  });
+
+  it("pushes each frame by hand when the canvas track supports it", async () => {
+    const requestFrame = vi.fn();
+    Object.assign(compositeTrack, { requestFrame });
+    wireSources(createSources());
+    await startVideoRecording(settings({ camera: false }), handlers());
+    expect(captureStream).toHaveBeenCalledTimes(1);
+    expect(captureStream).toHaveBeenCalledWith(0);
+    expect(requestFrame).toHaveBeenCalledTimes(1);
+    tick?.();
+    tick?.();
+    expect(requestFrame).toHaveBeenCalledTimes(3);
+    expect(drawComposite).toHaveBeenCalledTimes(3);
+  });
+
+  it("falls back to a timed canvas stream without manual frames", async () => {
+    wireSources(createSources());
+    await startVideoRecording(settings({ camera: false }), handlers());
+    expect(captureStream.mock.calls.map(([fps]) => fps)).toEqual([0, 30]);
+    expect(compositeTrack.stop).toHaveBeenCalledTimes(1);
   });
 
   it("composites the camera onto the screen", async () => {
     const sources = createSources();
     wireSources(sources);
     await startVideoRecording(
-      settings({ cameraPosition: "top-right", cameraShape: "rounded", cameraSize: "large" }),
+      settings({
+        cameraPlacement: { x: 0.3, y: 0.7 },
+        cameraShape: "rounded",
+        cameraSize: "large",
+      }),
       handlers(),
     );
     const recorder = FakeMediaRecorder.instances[0];
@@ -300,7 +420,9 @@ describe("video recorder", () => {
     expect(input).toMatchObject({
       canvasWidth: 1920,
       canvasHeight: 1080,
-      cameraPosition: "top-right",
+      cameraPlacement: { x: 0.3, y: 0.7 },
+      logo: null,
+      timer: null,
       cameraShape: "rounded",
       cameraSize: "large",
     });
@@ -311,16 +433,145 @@ describe("video recorder", () => {
     expect(startFrameTicker).toHaveBeenCalledWith(expect.any(Function), 1000 / 30);
   });
 
+  it("draws the logo from the settings", async () => {
+    wireSources(createSources());
+    await startVideoRecording(
+      settings({
+        logo: "data:image/png;base64,AAAA",
+        logoPlacement: { x: 0.9, y: 0.1 },
+        logoSize: "large",
+      }),
+      handlers(),
+    );
+    expect(loadLogoImage).toHaveBeenCalledWith("data:image/png;base64,AAAA");
+    expect(vi.mocked(drawComposite).mock.calls[0][1].logo).toMatchObject({
+      width: 200,
+      height: 100,
+      placement: { x: 0.9, y: 0.1 },
+      size: "large",
+    });
+  });
+
+  it("still records when the logo cannot be loaded", async () => {
+    wireSources(createSources());
+    vi.mocked(loadLogoImage).mockResolvedValue(null);
+    await expect(
+      startVideoRecording(settings({ logo: "data:image/png;base64,AAAA" }), handlers()),
+    ).resolves.toBeDefined();
+    expect(vi.mocked(drawComposite).mock.calls[0][1].logo).toBeNull();
+  });
+
+  it("does not load a logo when there is none", async () => {
+    wireSources(createSources());
+    await startVideoRecording(settings(), handlers());
+    expect(loadLogoImage).not.toHaveBeenCalled();
+  });
+
+  it("burns the elapsed time into the frames when the timer is on", async () => {
+    vi.useFakeTimers();
+    wireSources(createSources());
+    const active = await startVideoRecording(settings({ timer: true }), handlers());
+    expect(vi.mocked(drawComposite).mock.calls[0][1].timer?.text).toBe("0:00");
+    vi.advanceTimersByTime(65_000);
+    tick?.();
+    const last = vi.mocked(drawComposite).mock.calls.at(-1)?.[1];
+    expect(last?.timer?.text).toBe("1:05");
+    active.cancel();
+    vi.useRealTimers();
+  });
+
+  it("passes the chosen timer look to every frame", async () => {
+    wireSources(createSources());
+    await startVideoRecording(
+      settings({ timer: true, timerStyle: "red", timerSize: "large", timerOpacity: "50" }),
+      handlers(),
+    );
+    expect(vi.mocked(drawComposite).mock.calls[0][1].timer).toMatchObject({
+      style: "red",
+      size: "large",
+      opacity: "50",
+    });
+  });
+
+  it("leaves the timer out when it is off", async () => {
+    wireSources(createSources());
+    await startVideoRecording(settings(), handlers());
+    expect(vi.mocked(drawComposite).mock.calls[0][1].timer).toBeNull();
+  });
+
+  it("puts the logo and timer on a camera only recording", async () => {
+    const sources = createSources();
+    wireSources(sources);
+    await startVideoRecording(
+      settings({ source: "camera", timer: true }),
+      handlers(),
+    );
+    expect(startFrameTicker).toHaveBeenCalled();
+    expect(openScreen).not.toHaveBeenCalled();
+    expect(FakeMediaRecorder.instances[0].stream.tracks[0]).toBe(compositeTrack);
+    const input = vi.mocked(drawComposite).mock.calls[0][1];
+    expect(input.camera).toBeNull();
+    expect(input.screen.element).toBeDefined();
+  });
+
+  it("starts recording only after the countdown finishes", async () => {
+    wireSources(createSources());
+    let finish: (proceed: boolean) => void = () => {};
+    const pending = startVideoRecording(settings(), {
+      onInterrupted: vi.fn(),
+      beforeStart: () => new Promise<boolean>((resolve) => (finish = resolve)),
+    });
+    await vi.waitFor(() => expect(FakeMediaRecorder.instances).toHaveLength(1));
+    expect(FakeMediaRecorder.instances[0].state).toBe("inactive");
+    finish(true);
+    const active = await pending;
+    expect(active).not.toBeNull();
+    expect(FakeMediaRecorder.instances[0].state).toBe("recording");
+  });
+
+  it("records straight away without a countdown handler", async () => {
+    wireSources(createSources());
+    const active = await startVideoRecording(settings(), handlers());
+    expect(active).not.toBeNull();
+    expect(FakeMediaRecorder.instances[0].state).toBe("recording");
+  });
+
+  it("gives up and releases every source when the countdown is cancelled", async () => {
+    const sources = createSources();
+    wireSources(sources);
+    const result = await startVideoRecording(settings(), {
+      onInterrupted: vi.fn(),
+      beforeStart: async () => false,
+    });
+    expect(result).toBeNull();
+    expect(FakeMediaRecorder.instances[0].state).toBe("inactive");
+    expect(stopTicker).toHaveBeenCalled();
+    sources.microphone.tracks.forEach((track) => expect(track.stop).toHaveBeenCalled());
+  });
+
   it("records the camera only with the microphone", async () => {
     const sources = createSources();
     wireSources(sources);
     await startVideoRecording(settings({ source: "camera" }), handlers());
     expect(openScreen).not.toHaveBeenCalled();
-    expect(startFrameTicker).not.toHaveBeenCalled();
+    expect(openCamera).toHaveBeenCalledWith(true, false);
     expect(FakeMediaRecorder.instances[0].stream.tracks).toEqual([
-      sources.camera.tracks[0],
+      compositeTrack,
       sources.microphone.tracks[0],
     ]);
+  });
+
+  it("mirrors the camera when it is the whole picture, like the preview", async () => {
+    wireSources(createSources());
+    await startVideoRecording(settings({ source: "camera" }), handlers());
+    const input = vi.mocked(drawComposite).mock.calls[0][1];
+    expect(input).toMatchObject({ fillCanvas: true, mirrorScreen: true });
+  });
+
+  it("does not mirror a shared screen", async () => {
+    wireSources(createSources());
+    await startVideoRecording(settings(), handlers());
+    expect(vi.mocked(drawComposite).mock.calls[0][1].mirrorScreen).toBe(false);
   });
 
   it("opens the screen with system audio when requested", async () => {
@@ -349,10 +600,7 @@ describe("video recorder", () => {
       sources.microphone.tracks[0],
       sources.screen.tracks[1],
     ]);
-    expect(FakeMediaRecorder.instances[0].stream.tracks).toEqual([
-      sources.screen.tracks[0],
-      mixedTrack,
-    ]);
+    expect(FakeMediaRecorder.instances[0].stream.tracks).toEqual([compositeTrack, mixedTrack]);
     await active.stop();
     expect(closeMix).toHaveBeenCalled();
   });
@@ -363,7 +611,7 @@ describe("video recorder", () => {
     vi.mocked(mixAudioTracks).mockReturnValue(null);
     await startVideoRecording(settings({ camera: false, systemAudio: true }), handlers());
     expect(FakeMediaRecorder.instances[0].stream.tracks).toEqual([
-      sources.screen.tracks[0],
+      compositeTrack,
       sources.microphone.tracks[0],
     ]);
   });
@@ -373,7 +621,7 @@ describe("video recorder", () => {
     wireSources(createSources());
     await startVideoRecording(settings({ camera: false }), handlers());
     expect(FakeMediaRecorder.instances[0].options).toEqual({
-      videoBitsPerSecond: 2_500_000,
+      videoBitsPerSecond: 6_000_000,
     });
   });
 
@@ -391,6 +639,53 @@ describe("video recorder", () => {
       stream.tracks.forEach((track) => expect(track.stop).toHaveBeenCalled()),
     );
     expect(stopTicker).toHaveBeenCalled();
+  });
+
+  it("stops drawing frames before the recorder stops", async () => {
+    wireSources(createSources());
+    const active = await startVideoRecording(settings(), handlers());
+    const recorder = FakeMediaRecorder.instances[0];
+    const order: string[] = [];
+    stopTicker.mockImplementation(() => order.push("ticker"));
+    const originalStop = recorder.stop.bind(recorder);
+    recorder.stop = () => {
+      order.push("recorder");
+      originalStop();
+    };
+    await active.stop();
+    expect(order.slice(0, 2)).toEqual(["ticker", "recorder"]);
+  });
+
+  it("saves what was recorded when the recorder never reports it stopped", async () => {
+    vi.useFakeTimers();
+    wireSources(createSources());
+    const active = await startVideoRecording(settings(), handlers());
+    const recorder = FakeMediaRecorder.instances[0];
+    recorder.stop = () => {
+      recorder.state = "inactive";
+      FakeMediaRecorder.emitChunks.forEach((data) => recorder.ondataavailable?.({ data }));
+    };
+    const stopped = active.stop();
+    await vi.advanceTimersByTimeAsync(4000);
+    const result = await stopped;
+    expect(new Uint8Array(result.data)).toEqual(new Uint8Array([1, 2, 3]));
+  });
+
+  it("finishes only once when the recorder stops after the timeout", async () => {
+    vi.useFakeTimers();
+    const sources = createSources();
+    wireSources(sources);
+    const active = await startVideoRecording(settings(), handlers());
+    const recorder = FakeMediaRecorder.instances[0];
+    recorder.stop = () => {
+      recorder.state = "inactive";
+    };
+    const stopped = active.stop();
+    await vi.advanceTimersByTimeAsync(4000);
+    await stopped;
+    const calls = sources.screen.tracks[0].stop.mock.calls.length;
+    recorder.onstop?.();
+    expect(sources.screen.tracks[0].stop.mock.calls.length).toBe(calls);
   });
 
   it("uses the fallback type when the recorder reports none", async () => {
@@ -494,10 +789,10 @@ describe("video recorder", () => {
 
   it("reports unavailable when a source has no video track", async () => {
     const sources = createSources();
-    sources.screen = new FakeMediaStream([]);
+    sources.camera = new FakeMediaStream([]);
     wireSources(sources);
     await expect(
-      startVideoRecording(settings({ camera: false }), handlers()),
+      startVideoRecording(settings({ source: "camera" }), handlers()),
     ).rejects.toMatchObject({ code: "unavailable" });
   });
 

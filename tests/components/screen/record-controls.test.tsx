@@ -11,7 +11,6 @@ function renderControls(overrides: Partial<Parameters<typeof RecordControls>[0]>
     supported: true,
     onStart: vi.fn(),
     onStop: vi.fn(),
-    onCancel: vi.fn(),
     ...overrides,
   };
   render(<RecordControls {...props} />);
@@ -36,19 +35,13 @@ describe("RecordControls", () => {
     expect(screen.getByLabelText("Elapsed time")).toHaveTextContent("1:05");
   });
 
-  it("offers stop and cancel while recording", () => {
+  it("offers only stop while recording", () => {
     const props = renderControls({ status: "recording" });
     expect(screen.getByText(/Recording\.\.\./)).toBeInTheDocument();
     fireEvent.click(screen.getByLabelText("Stop recording"));
-    fireEvent.click(screen.getByLabelText("Cancel recording"));
     expect(props.onStop).toHaveBeenCalledTimes(1);
-    expect(props.onCancel).toHaveBeenCalledTimes(1);
-    expect(props.onStart).not.toHaveBeenCalled();
-  });
-
-  it("hides cancel when not recording", () => {
-    renderControls({ status: "saving" });
     expect(screen.queryByLabelText("Cancel recording")).not.toBeInTheDocument();
+    expect(props.onStart).not.toHaveBeenCalled();
   });
 
   it.each(["starting", "saving"] as const)("disables the button while %s", (status) => {

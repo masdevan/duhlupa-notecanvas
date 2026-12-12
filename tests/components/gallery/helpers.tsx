@@ -1,6 +1,11 @@
 import { render, screen, fireEvent } from "@testing-library/react";
 import Gallery from "../../../components/gallery/gallery";
-import { saveGalleryImages } from "../../../lib/storage";
+import {
+  addGalleryEntries,
+  addGalleryFolder,
+  createGalleryManifest,
+} from "../../../lib/gallery";
+import { saveGallery } from "../../../lib/storage";
 
 export const PNG =
   "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
@@ -34,8 +39,18 @@ export function scale() {
   );
 }
 
+export function emptyFolderManifest() {
+  return addGalleryFolder(createGalleryManifest(), "Default", 1);
+}
+
+export async function openDefaultFolder() {
+  fireEvent.click(await screen.findByLabelText("Open folder Default"));
+}
+
 export async function renderGallery() {
+  await saveGallery(emptyFolderManifest());
   const result = render(<Gallery />);
+  await openDefaultFolder();
   await screen.findByText("No images yet");
   return result;
 }
@@ -52,15 +67,22 @@ export async function openPreview(name = "shot.png") {
 }
 
 export async function renderSeededGallery(count: number) {
-  await saveGalleryImages(
-    Array.from({ length: count }, (_, index) => ({
-      id: index + 1,
-      name: `seed-${index}.png`,
-      type: "image/png",
-      dataUrl: PNG,
-    })),
+  const images = Array.from({ length: count }, (_, index) => ({
+    id: index + 1,
+    name: `seed-${index}.png`,
+    type: "image/png",
+    dataUrl: PNG,
+  }));
+  await saveGallery(
+    addGalleryEntries(
+      emptyFolderManifest(),
+      1,
+      images.map((image) => image.id),
+    ),
+    images,
   );
   render(<Gallery />);
+  await openDefaultFolder();
   await screen.findByText(`Showing 0 of ${count}`);
   return count;
 }

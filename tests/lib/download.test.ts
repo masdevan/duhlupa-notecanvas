@@ -85,6 +85,14 @@ describe("download", () => {
       ]);
     });
 
+    it("uses one extension per name when given a list", () => {
+      expect(makeUniqueFileNames(["a", "b", "a"], ["mp4", "webm", "mp4"])).toEqual([
+        "a.mp4",
+        "b.webm",
+        "a (2).mp4",
+      ]);
+    });
+
     it("keeps the original order", () => {
       expect(makeUniqueFileNames(["z", "a", "z"], "zip")).toEqual([
         "z.zip",

@@ -4,26 +4,28 @@ import IconDownload from "../icons/download";
 import IconFolder from "../icons/folder";
 import IconPlus from "../icons/plus";
 import IconTrash from "../icons/trash";
-import type { Recording, RecordingFolder } from "../../lib/types";
+import type { RecordingFolder } from "../../lib/types";
 
 type FolderListProps = {
   folders: RecordingFolder[];
-  recordings: Recording[];
-  downloadBusy: boolean;
+  recordings: { folderId: number }[];
+  noun?: string;
+  downloadBusy?: boolean;
   onOpen: (folderId: number) => void;
-  onDownload: (folderId: number) => void;
+  onDownload?: (folderId: number) => void;
   onDelete: (folderId: number) => void;
   onCreate: () => void;
 };
 
-function describeCount(count: number): string {
-  return count === 1 ? "1 recording" : `${count} recordings`;
+function describeCount(count: number, noun: string): string {
+  return count === 1 ? `1 ${noun}` : `${count} ${noun}s`;
 }
 
 export default function FolderList({
   folders,
   recordings,
-  downloadBusy,
+  noun = "recording",
+  downloadBusy = false,
   onOpen,
   onDownload,
   onDelete,
@@ -47,7 +49,7 @@ export default function FolderList({
   }
 
   return (
-    <div className="editor-scroll min-h-0 flex-1 overflow-y-auto bg-card p-3 md:p-4 [@media(pointer:fine)]:p-3">
+    <div className="editor-scroll min-h-0 flex-1 overflow-y-auto bg-card p-3 pb-16 md:p-4 md:pb-16 [@media(pointer:fine)]:p-3 [@media(pointer:fine)]:pb-16">
       <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
         {folders.map((folder) => {
           const count = recordings.filter(
@@ -70,19 +72,21 @@ export default function FolderList({
                     {folder.name}
                   </span>
                   <span className="block font-mono text-[11px] text-foreground/40">
-                    {describeCount(count)}
+                    {describeCount(count, noun)}
                   </span>
                 </span>
               </button>
-              <button
-                type="button"
-                aria-label={`Download folder ${folder.name}`}
-                disabled={downloadBusy || count === 0}
-                onClick={() => onDownload(folder.id)}
-                className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-sm text-foreground/40 transition-colors hover:bg-foreground/10 hover:text-foreground disabled:cursor-default disabled:opacity-30 disabled:hover:bg-transparent [@media(pointer:fine)]:h-8 [@media(pointer:fine)]:w-8"
-              >
-                <IconDownload size={16} />
-              </button>
+              {onDownload && (
+                <button
+                  type="button"
+                  aria-label={`Download folder ${folder.name}`}
+                  disabled={downloadBusy || count === 0}
+                  onClick={() => onDownload(folder.id)}
+                  className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-sm text-foreground/40 transition-colors hover:bg-foreground/10 hover:text-foreground disabled:cursor-default disabled:opacity-30 disabled:hover:bg-transparent [@media(pointer:fine)]:h-8 [@media(pointer:fine)]:w-8"
+                >
+                  <IconDownload size={16} />
+                </button>
+              )}
               <button
                 type="button"
                 aria-label={`Delete folder ${folder.name}`}

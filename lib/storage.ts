@@ -19,7 +19,12 @@ import {
 } from "./audio-encoding";
 import { createDrawingState } from "./drawing-tabs";
 import { createRecordingsState, isValidRecordingsState } from "./recordings";
-import { createVideosState, isValidVideosState } from "./videos";
+import {
+  createGalleryManifest,
+  normalizeGalleryManifest,
+  normalizeGalleryState,
+} from "./gallery";
+import { createVideosState, normalizeVideosState } from "./videos";
 import type {
   AppState,
   DrawingShape,
@@ -591,7 +596,7 @@ function isValidVideosBackup(value: unknown): value is VideosBackup {
   }
   const backup = value as Record<string, unknown>;
   return (
-    isValidVideosState(backup.state) &&
+    normalizeVideosState(backup.state) !== null &&
     Array.isArray(backup.video) &&
     backup.video.every((entry) => {
       if (!entry || typeof entry !== "object") {
@@ -631,7 +636,7 @@ async function restoreVideos(backup: VideosBackup): Promise<void> {
       data: base64ToArrayBuffer(entry.data),
     });
   }
-  await saveVideosState(backup.state);
+  await saveVideosState(normalizeVideosState(backup.state) ?? createVideosState());
 }
 
 export function defaultDrawingState(): DrawingState {
@@ -661,19 +666,9 @@ function isValidGalleryState(value: unknown): value is GalleryState {
         typeof (image as GalleryState["images"][number]).id === "number" &&
         typeof (image as GalleryState["images"][number]).dataUrl === "string",
     ) &&
-    typeof s.counter === "number"
-  );
-}
-
-function isValidManifest(value: unknown): value is GalleryManifest {
-  if (!value || typeof value !== "object") {
-    return false;
-  }
-  const s = value as Record<string, unknown>;
-  return (
-    Array.isArray(s.ids) &&
-    s.ids.every((id) => typeof id === "number") &&
-    typeof s.counter === "number"
+    typeof s.counter === "number" &&
+    (s.folders === undefined || Array.isArray(s.folders)) &&
+    (s.folderCounter === undefined || typeof s.folderCounter === "number")
   );
 }
 
@@ -682,7 +677,7 @@ function imageKey(id: number) {
 }
 
 export function defaultGalleryManifest(): GalleryManifest {
-  return { ids: [], counter: 0 };
+  return createGalleryManifest();
 }
 
 export function initialGalleryManifest(): GalleryManifest {
@@ -690,7 +685,7 @@ export function initialGalleryManifest(): GalleryManifest {
 }
 
 export function countGalleryImages(): number {
-  return initialGalleryManifest().ids.length;
+  return initialGalleryManifest().entries.length;
 }
 
 export async function loadGalleryImages(ids: number[]): Promise<GalleryImage[]> {
@@ -714,23 +709,18 @@ function isValidImage(value: unknown): value is GalleryImage {
   );
 }
 
-export async function loadAllGalleryImages(): Promise<GalleryImage[]> {
-  return loadGalleryImages(initialGalleryManifest().ids);
+async function loadAllGalleryImages(): Promise<GalleryState["images"]> {
+  const { entries } = initialGalleryManifest();
+  const folderOf = new Map(entries.map((entry) => [entry.id, entry.folderId]));
+  const images = await loadGalleryImages(entries.map((entry) => entry.id));
+  return images.map((image) => ({ ...image, folderId: folderOf.get(image.id) }));
 }
 
-export function saveGalleryImages(
-  added: GalleryImage[],
+export function saveGallery(
+  next: GalleryManifest,
+  added: GalleryImage[] = [],
   removedIds: number[] = [],
-  counter?: number,
 ): Promise<void> {
-  const current = initialGalleryManifest();
-  const removed = new Set(removedIds);
-  const kept = current.ids.filter((id) => !removed.has(id));
-  const ids = [...added.map((image) => image.id), ...kept];
-  const next: GalleryManifest = {
-    ids,
-    counter: Math.max(counter ?? 0, current.counter, ...ids, 0),
-  };
   galleryCache = next;
   return enqueueWrite(async () => {
     const db = await openDb();
@@ -740,7 +730,7 @@ export function saveGalleryImages(
       for (const image of added) {
         store.put({ key: imageKey(image.id), value: image });
       }
-      for (const id of removed) {
+      for (const id of removedIds) {
         store.delete(imageKey(id));
       }
       store.put({ key: IMAGES_KEY, value: next });
@@ -750,26 +740,13 @@ export function saveGalleryImages(
   });
 }
 
-export function removeGalleryImages(ids: number[]): Promise<void> {
-  return saveGalleryImages([], ids);
-}
-
-export function clearGalleryImages(): Promise<void> {
-  const stale = initialGalleryManifest().ids;
-  galleryCache = defaultGalleryManifest();
-  return enqueueWrite(async () => {
-    const db = await openDb();
-    await new Promise<void>((resolve, reject) => {
-      const tx = db.transaction(STORE, "readwrite");
-      const store = tx.objectStore(STORE);
-      for (const id of stale) {
-        store.delete(imageKey(id));
-      }
-      store.put({ key: IMAGES_KEY, value: galleryCache });
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => reject(tx.error);
-    });
-  });
+function restoreGallery(state: GalleryState): Promise<void> {
+  const { manifest, images } = normalizeGalleryState(state);
+  const kept = new Set(manifest.entries.map((entry) => entry.id));
+  const stale = initialGalleryManifest()
+    .entries.map((entry) => entry.id)
+    .filter((id) => !kept.has(id));
+  return saveGallery(manifest, images, stale);
 }
 
 export function loadWrapPreference(): boolean {
@@ -801,6 +778,8 @@ export async function buildBackup(): Promise<BackupData> {
     images: {
       images: await loadAllGalleryImages(),
       counter: initialGalleryManifest().counter,
+      folders: initialGalleryManifest().folders,
+      folderCounter: initialGalleryManifest().folderCounter,
     },
     drawing: initialDrawingState(),
     drawColors: loadCustomColors(),
@@ -852,7 +831,7 @@ export async function importBackup(value: unknown): Promise<AppState | null> {
   }
   await saveWrapPreference(backup.wrap);
   if (isValidGalleryState(backup.images)) {
-    await saveGalleryImages(backup.images.images, [], backup.images.counter);
+    await restoreGallery(backup.images);
   }
   if (isValidDrawingState(backup.drawing)) {
     await saveDrawingState(backup.drawing);
@@ -889,21 +868,16 @@ export async function initStorage() {
   wrapCache = typeof wrap === "boolean" ? wrap : null;
   drawingCache = isValidDrawingState(drawing) ? drawing : null;
   recordingsCache = isValidRecordingsState(recordings) ? recordings : null;
-  videosCache = isValidVideosState(videos) ? videos : null;
-  if (isValidManifest(images)) {
-    galleryCache = images;
+  videosCache = normalizeVideosState(videos);
+  const manifest = normalizeGalleryManifest(images);
+  if (manifest) {
+    galleryCache = manifest;
     return;
   }
+  galleryCache = null;
   if (isValidGalleryState(images)) {
-    await migrateLegacyGallery(images);
-    return;
+    await restoreGallery(images);
   }
-  galleryCache = null;
-}
-
-async function migrateLegacyGallery(legacy: GalleryState): Promise<void> {
-  galleryCache = null;
-  await saveGalleryImages(legacy.images, [], legacy.counter);
 }
 
 export async function clearAllData() {

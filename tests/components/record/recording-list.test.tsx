@@ -49,6 +49,11 @@ describe("RecordingList", () => {
     expect(names).toEqual(["Take 3", "Take 1", "Take 2"]);
   });
 
+  it("leaves room under the list for the settings button", () => {
+    renderList([recording(1)]);
+    expect(screen.getByRole("list").parentElement).toHaveClass("pb-16");
+  });
+
   it("plays and deletes the clicked recording", () => {
     const props = renderList([recording(1), recording(2)]);
     fireEvent.click(screen.getByLabelText("Play Take 2"));

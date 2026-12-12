@@ -30,7 +30,7 @@ export default function RecordingList({
   }
 
   return (
-    <div className="editor-scroll min-h-0 flex-1 overflow-y-auto bg-card p-3 md:p-4 [@media(pointer:fine)]:p-3">
+    <div className="editor-scroll min-h-0 flex-1 overflow-y-auto bg-card p-3 pb-16 md:p-4 md:pb-16 [@media(pointer:fine)]:p-3 [@media(pointer:fine)]:pb-16">
       <ul className="space-y-2">
         {recordings.map((recording) => {
           const active = player.activeId === recording.id;

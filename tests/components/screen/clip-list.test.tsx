@@ -4,7 +4,7 @@ import ClipList from "../../../components/screen/clip-list";
 import type { VideoClip } from "../../../lib/types";
 
 function makeClip(id: number, name: string): VideoClip {
-  return { id, name, createdAt: id, durationMs: 1000, mimeType: "video/webm", size: 10 };
+  return { id, folderId: 1, name, createdAt: id, durationMs: 1000, mimeType: "video/webm", size: 10 };
 }
 
 function renderList(clips: VideoClip[], downloadDisabled = false) {

@@ -1,7 +1,6 @@
 "use client";
 
 import IconCamera from "../icons/camera";
-import IconClose from "../icons/close";
 import IconStop from "../icons/stop";
 import { formatDuration } from "../../lib/recordings";
 
@@ -15,7 +14,6 @@ type RecordControlsProps = {
   supported: boolean;
   onStart: () => void;
   onStop: () => void;
-  onCancel: () => void;
 };
 
 const STATUS_TEXT: Record<CaptureStatus, string> = {
@@ -33,7 +31,6 @@ export default function RecordControls({
   supported,
   onStart,
   onStop,
-  onCancel,
 }: RecordControlsProps) {
   const recording = status === "recording";
   const busy = status === "starting" || status === "saving";
@@ -62,16 +59,6 @@ export default function RecordControls({
             </span>
           )}
         </button>
-        {recording && (
-          <button
-            type="button"
-            aria-label="Cancel recording"
-            onClick={onCancel}
-            className="flex h-12 w-12 shrink-0 cursor-pointer items-center justify-center rounded-full border border-foreground/15 text-foreground/60 transition-colors hover:bg-tab-active hover:text-foreground [@media(pointer:fine)]:h-10 [@media(pointer:fine)]:w-10"
-          >
-            <IconClose size={16} />
-          </button>
-        )}
       </div>
       <p className="truncate text-center font-mono text-[11px] text-foreground/40">
         {supported ? STATUS_TEXT[status] : "Not supported in this browser"}

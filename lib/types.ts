@@ -24,13 +24,28 @@ export type GalleryImage = {
   dataUrl: string;
 };
 
+export type GalleryFolder = {
+  id: number;
+  name: string;
+  createdAt: number;
+};
+
+export type GalleryEntry = {
+  id: number;
+  folderId: number;
+};
+
 export type GalleryState = {
-  images: GalleryImage[];
+  images: (GalleryImage & { folderId?: number })[];
   counter: number;
+  folders?: GalleryFolder[];
+  folderCounter?: number;
 };
 
 export type GalleryManifest = {
-  ids: number[];
+  folders: GalleryFolder[];
+  entries: GalleryEntry[];
+  folderCounter: number;
   counter: number;
 };
 
@@ -127,8 +142,15 @@ export type StoredAudio = {
   data: ArrayBuffer;
 };
 
+export type VideoFolder = {
+  id: number;
+  name: string;
+  createdAt: number;
+};
+
 export type VideoClip = {
   id: number;
+  folderId: number;
   name: string;
   createdAt: number;
   durationMs: number;
@@ -137,7 +159,9 @@ export type VideoClip = {
 };
 
 export type VideosState = {
+  folders: VideoFolder[];
   clips: VideoClip[];
+  folderCounter: number;
   counter: number;
 };
 

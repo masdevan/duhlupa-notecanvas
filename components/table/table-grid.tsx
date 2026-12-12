@@ -237,7 +237,7 @@ export default function TableGrid({
           />
         </label>
       </div>
-      <div ref={scrollRef} className="editor-scroll min-h-0 flex-1 overflow-auto bg-card">
+      <div ref={scrollRef} className="editor-scroll min-h-0 flex-1 overflow-auto bg-card pb-16">
       <table className="w-max table-fixed border-separate border-spacing-0">
         <thead>
           <tr className="sticky top-0 z-20">

@@ -16,15 +16,16 @@ export function sanitizeFileName(name: string, fallback = "file"): string {
 
 export function makeUniqueFileNames(
   baseNames: string[],
-  extension: string,
+  extension: string | string[],
 ): string[] {
   const used = new Map<string, number>();
-  return baseNames.map((baseName) => {
+  return baseNames.map((baseName, index) => {
+    const ext = typeof extension === "string" ? extension : extension[index];
     const safe = sanitizeFileName(baseName);
     const key = safe.toLowerCase();
     const count = (used.get(key) ?? 0) + 1;
     used.set(key, count);
-    return count === 1 ? `${safe}.${extension}` : `${safe} (${count}).${extension}`;
+    return count === 1 ? `${safe}.${ext}` : `${safe} (${count}).${ext}`;
   });
 }
 

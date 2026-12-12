@@ -2,14 +2,19 @@
 
 import { useEffect, useRef, useState } from "react";
 import ConfirmDialog from "../confirm-dialog";
+import FolderList from "../record/folder-list";
+import FolderNameModal from "../record/folder-name-modal";
 import CapturePanel from "./capture-panel";
 import ClipList from "./clip-list";
 import ClipPlayerModal from "./clip-player-modal";
+import CountdownOverlay from "./countdown-overlay";
 import type { CaptureStatus } from "./record-controls";
 import ScreenHeader from "./screen-header";
+import { useCountdown } from "./use-countdown";
 import { RecorderError, type RecorderErrorCode } from "../../lib/audio-recorder";
 import {
   DEFAULT_CAPTURE_SETTINGS,
+  getCountdownSeconds,
   loadCaptureSettings,
   saveCaptureSettings,
   type CaptureSettings,
@@ -25,7 +30,7 @@ import {
   saveVideosState,
 } from "../../lib/storage";
 import type { VideoClip, VideosState } from "../../lib/types";
-import { exportVideo } from "../../lib/video-export";
+import { exportVideo, exportVideoFolder } from "../../lib/video-export";
 import {
   isVideoRecordingSupported,
   startVideoRecording,
@@ -33,8 +38,11 @@ import {
 } from "../../lib/video-recorder";
 import {
   addVideoClip,
-  getSortedClips,
+  addVideoFolder,
+  getVideoFolderClipIds,
+  getVideoFolderClips,
   removeVideoClip,
+  removeVideoFolder,
 } from "../../lib/videos";
 
 const TIMER_INTERVAL_MS = 200;
@@ -54,6 +62,9 @@ export default function ScreenView() {
   );
   const [ready, setReady] = useState(false);
   const [creating, setCreating] = useState(false);
+  const [folderId, setFolderId] = useState<number | null>(null);
+  const [nameModalOpen, setNameModalOpen] = useState(false);
+  const [pendingFolderId, setPendingFolderId] = useState<number | null>(null);
   const [status, setStatus] = useState<CaptureStatus>("idle");
   const [elapsedMs, setElapsedMs] = useState(0);
   const [error, setError] = useState<string | null>(null);
@@ -63,8 +74,12 @@ export default function ScreenView() {
   const [pendingClipId, setPendingClipId] = useState<number | null>(null);
   const activeRecordingRef = useRef<ActiveVideoRecording | null>(null);
   const stopRecordRef = useRef<() => void>(() => {});
+  const countdown = useCountdown();
 
-  const clips = getSortedClips(state);
+  const folder = state.folders.find((entry) => entry.id === folderId) ?? null;
+  const pendingFolder =
+    state.folders.find((entry) => entry.id === pendingFolderId) ?? null;
+  const clips = folder ? getVideoFolderClips(state, folder.id) : [];
   const playingClip =
     state.clips.find((clip) => clip.id === playingClipId) ?? null;
   const pendingClip =
@@ -140,9 +155,19 @@ export default function ScreenView() {
     setElapsedMs(0);
     setStatus("starting");
     try {
-      activeRecordingRef.current = await startVideoRecording(activeSettings, {
-        onInterrupted: () => stopRecordRef.current(),
+      const active = await startVideoRecording(activeSettings, {
+        onInterrupted: () => {
+          if (!countdown.cancel()) {
+            stopRecordRef.current();
+          }
+        },
+        beforeStart: () => countdown.run(getCountdownSeconds(activeSettings)),
       });
+      if (!active) {
+        setStatus("idle");
+        return;
+      }
+      activeRecordingRef.current = active;
       setStatus("recording");
     } catch (failure) {
       const code = failure instanceof RecorderError ? failure.code : "unavailable";
@@ -153,14 +178,14 @@ export default function ScreenView() {
 
   async function stopRecord() {
     const active = activeRecordingRef.current;
-    if (!active) {
+    if (!active || !folder) {
       return;
     }
     activeRecordingRef.current = null;
     setStatus("saving");
     try {
       const result = await active.stop();
-      const next = addVideoClip(state, {
+      const next = addVideoClip(state, folder.id, {
         durationMs: result.durationMs,
         mimeType: result.mimeType,
         size: result.data.byteLength,
@@ -186,6 +211,39 @@ export default function ScreenView() {
     };
   });
 
+  function createFolder(name: string) {
+    const next = addVideoFolder(state, name, Date.now());
+    commit(next);
+    setFolderId(next.folderCounter);
+    setNameModalOpen(false);
+  }
+
+  function leaveFolder() {
+    setPlayingClipId(null);
+    setDownloadError(null);
+    setFolderId(null);
+  }
+
+  function confirmDeleteFolder() {
+    if (!pendingFolder) {
+      return;
+    }
+    const clipIds = getVideoFolderClipIds(state, pendingFolder.id);
+    commit(removeVideoFolder(state, pendingFolder.id));
+    removeVideoData(clipIds);
+    setPendingFolderId(null);
+    setFolderId(null);
+  }
+
+  function describeFolderDeletion(): string {
+    if (!pendingFolder) {
+      return "";
+    }
+    const count = getVideoFolderClipIds(state, pendingFolder.id).length;
+    const noun = count === 1 ? "video" : "videos";
+    return `Delete "${pendingFolder.name}" and its ${count} ${noun}?`;
+  }
+
   function openCreate() {
     setError(null);
     setElapsedMs(0);
@@ -197,26 +255,36 @@ export default function ScreenView() {
     setCreating(false);
   }
 
-  function cancelRecord() {
-    activeRecordingRef.current?.cancel();
-    activeRecordingRef.current = null;
-    setStatus("idle");
-  }
-
-  async function downloadClip(clip: VideoClip) {
+  async function runDownload(
+    task: () => Promise<{ blob: Blob; fileName: string }>,
+  ) {
     if (downloading) {
       return;
     }
     setDownloadError(null);
     setDownloading(true);
     try {
-      const file = await exportVideo(clip);
+      const file = await task();
       downloadBlob(file.blob, file.fileName);
     } catch {
       setDownloadError(DOWNLOAD_ERROR);
     } finally {
       setDownloading(false);
     }
+  }
+
+  function downloadClip(clip: VideoClip) {
+    return runDownload(() => exportVideo(clip));
+  }
+
+  function downloadFolder(folderId: number) {
+    const target = state.folders.find((item) => item.id === folderId);
+    if (!target) {
+      return;
+    }
+    return runDownload(() =>
+      exportVideoFolder(target, getVideoFolderClips(state, folderId)),
+    );
   }
 
   function confirmDeleteClip() {
@@ -235,10 +303,12 @@ export default function ScreenView() {
   return (
     <>
       <ScreenHeader
+        folderName={folder?.name ?? null}
         creating={creating}
         locked={status !== "idle"}
+        onBack={creating ? closeCreate : leaveFolder}
+        onNewFolder={() => setNameModalOpen(true)}
         onCreate={openCreate}
-        onBack={closeCreate}
       />
       {downloadError && (
         <p
@@ -248,7 +318,7 @@ export default function ScreenView() {
           {downloadError}
         </p>
       )}
-      <div className="editor-scroll flex min-h-0 flex-1 flex-col overflow-y-auto bg-card">
+      <div className="editor-scroll flex min-h-0 flex-1 flex-col overflow-y-auto bg-card pb-16">
         {creating ? (
           <CapturePanel
             settings={activeSettings}
@@ -260,9 +330,8 @@ export default function ScreenView() {
             onSettingsChange={changeSettings}
             onStart={startRecord}
             onStop={stopRecord}
-            onCancel={cancelRecord}
           />
-        ) : (
+        ) : folder ? (
           <ClipList
             clips={clips}
             downloadDisabled={downloading}
@@ -270,8 +339,41 @@ export default function ScreenView() {
             onDownload={downloadClip}
             onDelete={(clip) => setPendingClipId(clip.id)}
           />
+        ) : (
+          <FolderList
+            folders={state.folders}
+            recordings={state.clips}
+            noun="video"
+            downloadBusy={downloading}
+            onDownload={downloadFolder}
+            onOpen={(id) => {
+              setDownloadError(null);
+              setFolderId(id);
+            }}
+            onDelete={setPendingFolderId}
+            onCreate={() => setNameModalOpen(true)}
+          />
         )}
       </div>
+      {countdown.left !== null && (
+        <CountdownOverlay value={countdown.left} onCancel={countdown.cancel} />
+      )}
+      {nameModalOpen && (
+        <FolderNameModal
+          onSubmit={createFolder}
+          onCancel={() => setNameModalOpen(false)}
+        />
+      )}
+      {pendingFolder && (
+        <ConfirmDialog
+          message={describeFolderDeletion()}
+          confirmLabel="Delete"
+          cancelLabel="Cancel"
+          danger
+          onConfirm={confirmDeleteFolder}
+          onCancel={() => setPendingFolderId(null)}
+        />
+      )}
       {playingClip && (
         <ClipPlayerModal
           clip={playingClip}

@@ -1,8 +1,13 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import {
+  addGalleryEntries,
+  addGalleryFolder,
+  createGalleryManifest,
+  removeGalleryEntries,
+} from "../../lib/gallery";
+import {
   buildBackup,
   clearAllData,
-  clearGalleryImages,
   countGalleryImages,
   defaultDrawingState,
   defaultRecordingsState,
@@ -24,11 +29,10 @@ import {
   loadRecordingAudio,
   loadVideoData,
   loadWrapPreference,
-  removeGalleryImages,
   removeRecordingAudio,
   removeVideoData,
   saveDrawingState,
-  saveGalleryImages,
+  saveGallery,
   saveRecordingAudio,
   saveRecordingsState,
   saveState,
@@ -41,11 +45,11 @@ import { arrayBufferToBase64 } from "../../lib/audio-encoding";
 import { loadCaptureSettings, saveCaptureSettings } from "../../lib/capture-settings";
 import { loadCustomColors, saveCustomColors } from "../../lib/draw-colors";
 import { addFolder, addRecording, createRecordingsState } from "../../lib/recordings";
-import { addVideoClip, createVideosState } from "../../lib/videos";
-import type { AppState, DrawingState } from "../../lib/types";
+import { addVideoClip, addVideoFolder, createVideosState } from "../../lib/videos";
+import type { AppState, DrawingState, VideosState } from "../../lib/types";
 
 function sampleVideos() {
-  return addVideoClip(createVideosState(), {
+  return addVideoClip(addVideoFolder(createVideosState(), "Work", 1), 1, {
     durationMs: 3000,
     mimeType: "video/webm",
     size: 1,
@@ -149,6 +153,17 @@ describe("isValidState", () => {
   });
 });
 
+type SeedImage = { id: number; name: string; type: string; dataUrl: string };
+
+async function seedGallery(images: SeedImage[]) {
+  const manifest = addGalleryEntries(
+    addGalleryFolder(createGalleryManifest(), "Default", 1),
+    1,
+    images.map((image) => image.id),
+  );
+  await saveGallery(manifest, images);
+}
+
 describe("indexeddb storage", () => {
   beforeEach(async () => {
     await clearAllData();
@@ -239,12 +254,12 @@ describe("indexeddb storage", () => {
   });
 
   it("persists gallery images one record per image", async () => {
-    await saveGalleryImages([
+    await seedGallery([
       { id: 1, name: "shot.png", type: "image/png", dataUrl: "data:AAA" },
       { id: 2, name: "two.png", type: "image/png", dataUrl: "data:BBB" },
     ]);
     await initStorage();
-    expect(initialGalleryManifest().ids).toEqual([1, 2]);
+    expect(initialGalleryManifest().entries.map((entry) => entry.id)).toEqual([1, 2]);
     expect(countGalleryImages()).toBe(2);
     const loaded = await loadGalleryImages([1, 2]);
     expect(loaded.map((image) => image.dataUrl)).toEqual([
@@ -254,7 +269,7 @@ describe("indexeddb storage", () => {
   });
 
   it("loads only the requested page of images", async () => {
-    await saveGalleryImages([
+    await seedGallery([
       { id: 1, name: "a.png", type: "image/png", dataUrl: "data:A" },
       { id: 2, name: "b.png", type: "image/png", dataUrl: "data:B" },
       { id: 3, name: "c.png", type: "image/png", dataUrl: "data:C" },
@@ -266,26 +281,57 @@ describe("indexeddb storage", () => {
   });
 
   it("removes an image and updates the manifest", async () => {
-    await saveGalleryImages([
+    await seedGallery([
       { id: 1, name: "a.png", type: "image/png", dataUrl: "data:A" },
       { id: 2, name: "b.png", type: "image/png", dataUrl: "data:B" },
     ]);
-    await removeGalleryImages([1]);
+    await saveGallery(
+      removeGalleryEntries(initialGalleryManifest(), [1]),
+      [],
+      [1],
+    );
     await initStorage();
-    expect(initialGalleryManifest().ids).toEqual([2]);
+    expect(initialGalleryManifest().entries).toEqual([{ id: 2, folderId: 1 }]);
     expect(await loadGalleryImages([1])).toHaveLength(0);
     expect(await loadGalleryImages([2])).toHaveLength(1);
   });
 
-  it("clears every image", async () => {
-    await saveGalleryImages([
-      { id: 1, name: "a.png", type: "image/png", dataUrl: "data:A" },
-      { id: 2, name: "b.png", type: "image/png", dataUrl: "data:B" },
-    ]);
-    await clearGalleryImages();
+  it("keeps folders and remembers which folder holds an image", async () => {
+    await saveGallery(
+      addGalleryEntries(
+        addGalleryFolder(
+          addGalleryFolder(createGalleryManifest(), "One", 1),
+          "Two",
+          2,
+        ),
+        2,
+        [5],
+      ),
+      [{ id: 5, name: "e.png", type: "image/png", dataUrl: "data:E" }],
+    );
     await initStorage();
-    expect(initialGalleryManifest()).toEqual(defaultGalleryManifest());
-    expect(await loadGalleryImages([1, 2])).toHaveLength(0);
+    const manifest = initialGalleryManifest();
+    expect(manifest.folders.map((folder) => folder.name)).toEqual(["One", "Two"]);
+    expect(manifest.entries).toEqual([{ id: 5, folderId: 2 }]);
+    expect(manifest.counter).toBe(5);
+  });
+
+  it("migrates a manifest without folders into a Default folder", async () => {
+    await putRaw("images", { ids: [3, 4], counter: 4 });
+    await initStorage();
+    const manifest = initialGalleryManifest();
+    expect(manifest.folders.map((folder) => folder.name)).toEqual(["Default"]);
+    expect(manifest.entries).toEqual([
+      { id: 3, folderId: 1 },
+      { id: 4, folderId: 1 },
+    ]);
+    expect(manifest.counter).toBe(4);
+  });
+
+  it("does not create a Default folder when the old gallery was empty", async () => {
+    await putRaw("images", { ids: [], counter: 0 });
+    await initStorage();
+    expect(initialGalleryManifest().folders).toEqual([]);
   });
 
   it("migrates a legacy single record gallery", async () => {
@@ -296,10 +342,15 @@ describe("indexeddb storage", () => {
       counter: 7,
     });
     await initStorage();
-    expect(initialGalleryManifest().ids).toEqual([7]);
+    const manifest = initialGalleryManifest();
+    expect(manifest.folders.map((folder) => folder.name)).toEqual(["Default"]);
+    expect(manifest.entries).toEqual([{ id: 7, folderId: 1 }]);
     const loaded = await loadGalleryImages([7]);
     expect(loaded[0].dataUrl).toBe("data:OLD");
-    expect(await readRaw("images")).toEqual({ ids: [7], counter: 7 });
+    expect(await readRaw("images")).toMatchObject({
+      entries: [{ id: 7, folderId: 1 }],
+      counter: 7,
+    });
   });
 
   it("falls back to an empty gallery", async () => {
@@ -316,7 +367,7 @@ describe("indexeddb storage", () => {
 
   it("clearAllData resets everything", async () => {
     await saveState({ ...defaultState(), tabs: [{ id: 1, content: "x" }] });
-    await saveGalleryImages([
+    await seedGallery([
       { id: 1, name: "a.png", type: "image/png", dataUrl: "data:A" },
     ]);
     await clearAllData();
@@ -342,7 +393,7 @@ describe("backup", () => {
       activeId: 1,
       counter: 1,
     });
-    await saveGalleryImages([
+    await seedGallery([
       { id: 1, name: "a.png", type: "image/png", dataUrl: "data:A" },
     ]);
     await saveWrapPreference(true);
@@ -352,6 +403,9 @@ describe("backup", () => {
     expect(backup.wrap).toBe(true);
     expect(backup.images?.images).toHaveLength(1);
     expect(backup.images?.images[0].dataUrl).toBe("data:A");
+    expect(backup.images?.images[0].folderId).toBe(1);
+    expect(backup.images?.folders?.map((folder) => folder.name)).toEqual(["Default"]);
+    expect(backup.images?.folderCounter).toBe(1);
   });
 
   it("restores everything from a backup", async () => {
@@ -376,8 +430,54 @@ describe("backup", () => {
     expect(initialState().tabs[0].content).toBe("restored");
     expect(initialTablesState().tables[0].name).toBe("Stock");
     expect(loadWrapPreference()).toBe(true);
-    expect(initialGalleryManifest().ids).toEqual([1]);
+    expect(initialGalleryManifest().entries).toEqual([{ id: 1, folderId: 1 }]);
+    expect(initialGalleryManifest().folders.map((folder) => folder.name)).toEqual(["Default"]);
     expect((await loadGalleryImages([1]))[0].name).toBe("b.png");
+  });
+
+  it("restores the folders of a backup", async () => {
+    const backup = {
+      app: defaultState(),
+      tables: defaultTablesState(),
+      wrap: false,
+      images: {
+        images: [
+          { id: 1, name: "a.png", type: "image/png", dataUrl: "data:A", folderId: 2 },
+          { id: 2, name: "b.png", type: "image/png", dataUrl: "data:B", folderId: 1 },
+        ],
+        counter: 2,
+        folders: [
+          { id: 1, name: "Trips", createdAt: 1 },
+          { id: 2, name: "Work", createdAt: 2 },
+        ],
+        folderCounter: 2,
+      },
+    };
+    expect(isValidBackup(backup)).toBe(true);
+    await importBackup(backup);
+    await initStorage();
+    const manifest = initialGalleryManifest();
+    expect(manifest.folders.map((folder) => folder.name)).toEqual(["Trips", "Work"]);
+    expect(manifest.entries).toEqual([
+      { id: 1, folderId: 2 },
+      { id: 2, folderId: 1 },
+    ]);
+  });
+
+  it("replaces the current images when restoring a backup", async () => {
+    await seedGallery([{ id: 9, name: "old.png", type: "image/png", dataUrl: "data:O" }]);
+    await importBackup({
+      app: defaultState(),
+      tables: defaultTablesState(),
+      wrap: false,
+      images: {
+        images: [{ id: 1, name: "n.png", type: "image/png", dataUrl: "data:N" }],
+        counter: 1,
+      },
+    });
+    await initStorage();
+    expect(initialGalleryManifest().entries.map((entry) => entry.id)).toEqual([1]);
+    expect(await loadGalleryImages([9])).toEqual([]);
   });
 
   it("accepts backups without an images key", () => {
@@ -662,6 +762,37 @@ describe("backup", () => {
     await saveVideosState(state);
     await initStorage();
     expect(initialVideosState()).toEqual(state);
+  });
+
+  it("moves videos saved before folders existed into a folder", async () => {
+    await putRaw("videos", {
+      clips: [
+        { id: 1, name: "a", createdAt: 5, durationMs: 1, mimeType: "video/webm", size: 1 },
+      ],
+      counter: 1,
+    });
+    await initStorage();
+    expect(initialVideosState().folders).toEqual([{ id: 1, name: "Videos", createdAt: 5 }]);
+    expect(initialVideosState().clips[0].folderId).toBe(1);
+  });
+
+  it("restores an old backup of videos into a folder", async () => {
+    await importBackup({
+      app: defaultState(),
+      tables: defaultTablesState(),
+      wrap: false,
+      videos: {
+        state: {
+          clips: [
+            { id: 1, name: "a", createdAt: 5, durationMs: 1, mimeType: "video/webm", size: 1 },
+          ],
+          counter: 1,
+        } as unknown as VideosState,
+        video: [],
+      },
+    });
+    expect(initialVideosState().clips[0].folderId).toBe(1);
+    expect(initialVideosState().folders).toHaveLength(1);
   });
 
   it("ignores a corrupt stored videos state", async () => {

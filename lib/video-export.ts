@@ -1,7 +1,8 @@
-import { sanitizeFileName } from "./download";
+import { makeUniqueFileNames, sanitizeFileName } from "./download";
 import { loadVideoData } from "./storage";
 import { getVideoExtension } from "./videos";
-import type { VideoClip } from "./types";
+import type { VideoClip, VideoFolder } from "./types";
+import { createZip } from "./zip";
 
 export class VideoExportError extends Error {
   constructor() {
@@ -24,5 +25,36 @@ export async function exportVideo(clip: VideoClip): Promise<ExportedVideo> {
     fileName: `${sanitizeFileName(clip.name, "video")}.${getVideoExtension(
       stored.mimeType,
     )}`,
+  };
+}
+
+export async function exportVideoFolder(
+  folder: VideoFolder,
+  clips: VideoClip[],
+): Promise<ExportedVideo> {
+  if (clips.length === 0) {
+    throw new VideoExportError();
+  }
+  const stored = [];
+  for (const clip of clips) {
+    const data = await loadVideoData(clip.id);
+    if (!data) {
+      throw new VideoExportError();
+    }
+    stored.push(data);
+  }
+  const fileNames = makeUniqueFileNames(
+    clips.map((clip) => clip.name),
+    stored.map((data) => getVideoExtension(data.mimeType)),
+  );
+  return {
+    blob: createZip(
+      clips.map((clip, index) => ({
+        name: fileNames[index],
+        data: new Uint8Array(stored[index].data),
+        modifiedAt: clip.createdAt,
+      })),
+    ),
+    fileName: `${sanitizeFileName(folder.name, "Videos")}.zip`,
   };
 }

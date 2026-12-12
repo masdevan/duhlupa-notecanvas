@@ -28,7 +28,6 @@ function renderPanel(
     onSettingsChange: vi.fn(),
     onStart: vi.fn(),
     onStop: vi.fn(),
-    onCancel: vi.fn(),
     ...overrides,
   };
   render(<CapturePanel {...props} />);
@@ -65,6 +64,25 @@ describe("CapturePanel", () => {
     expect(props.onStart).toHaveBeenCalledTimes(1);
   });
 
+  it("saves a new bubble position when it is moved in the preview", async () => {
+    const props = renderPanel();
+    const bubble = await screen.findByRole("button", { name: "Camera bubble" });
+    fireEvent.keyDown(bubble, { key: "ArrowRight" });
+    expect(props.onSettingsChange).toHaveBeenCalledWith({
+      ...DEFAULT_CAPTURE_SETTINGS,
+      cameraPlacement: { x: 0.04, y: 1 },
+    });
+  });
+
+  it("saves a new logo position when it is moved in the preview", async () => {
+    const props = renderPanel({}, { logo: "data:image/png;base64,AAAA" });
+    const logo = await screen.findByRole("button", { name: "Logo" });
+    fireEvent.keyDown(logo, { key: "ArrowLeft" });
+    expect(props.onSettingsChange).toHaveBeenCalledWith(
+      expect.objectContaining({ logoPlacement: { x: 0.96, y: 0 } }),
+    );
+  });
+
   it("does not open the camera when it is not used", () => {
     renderPanel({}, { camera: false });
     expect(openCameraMock).not.toHaveBeenCalled();
@@ -81,9 +99,8 @@ describe("CapturePanel", () => {
     expect(screen.queryByRole("group", { name: "Recording preview" })).not.toBeInTheDocument();
     expect(openCameraMock).not.toHaveBeenCalled();
     fireEvent.click(screen.getByLabelText("Stop recording"));
-    fireEvent.click(screen.getByLabelText("Cancel recording"));
     expect(props.onStop).toHaveBeenCalledTimes(1);
-    expect(props.onCancel).toHaveBeenCalledTimes(1);
+    expect(screen.queryByLabelText("Cancel recording")).not.toBeInTheDocument();
   });
 
   it("shows an error", () => {

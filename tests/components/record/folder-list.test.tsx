@@ -45,6 +45,11 @@ describe("FolderList", () => {
     expect(props.onCreate).toHaveBeenCalledTimes(1);
   });
 
+  it("leaves room under the list for the settings button", () => {
+    renderList();
+    expect(screen.getByRole("list").parentElement).toHaveClass("pb-16");
+  });
+
   it("lists every folder with its recording count", () => {
     renderList();
     const meetings = screen.getByLabelText("Open folder Meetings");
@@ -117,6 +122,35 @@ describe("FolderList", () => {
     for (const name of ["Meetings", "Ideas", "Empty"]) {
       expect(screen.getByLabelText(`Download folder ${name}`)).toBeDisabled();
     }
+  });
+
+it("counts items with another noun", () => {
+    render(
+      <FolderList
+        folders={FOLDERS}
+        recordings={[{ folderId: 1 }, { folderId: 2 }]}
+        noun="video"
+        onOpen={vi.fn()}
+        onDelete={vi.fn()}
+        onCreate={vi.fn()}
+      />,
+    );
+    expect(within(screen.getByLabelText("Open folder Meetings")).getByText("1 video")).toBeInTheDocument();
+    expect(within(screen.getByLabelText("Open folder Empty")).getByText("0 videos")).toBeInTheDocument();
+  });
+
+  it("has no download buttons without a download handler", () => {
+    render(
+      <FolderList
+        folders={FOLDERS}
+        recordings={[]}
+        onOpen={vi.fn()}
+        onDelete={vi.fn()}
+        onCreate={vi.fn()}
+      />,
+    );
+    expect(screen.queryByLabelText(/Download folder/)).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Delete folder Meetings")).toBeInTheDocument();
   });
 
   it("does not show the empty state when folders exist", () => {

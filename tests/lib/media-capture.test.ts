@@ -111,7 +111,11 @@ describe("media capture", () => {
     setMediaDevices({ getDisplayMedia });
     await expect(openScreen(true)).resolves.toBe("screen");
     expect(getDisplayMedia).toHaveBeenCalledWith({
-      video: { frameRate: { ideal: 30 } },
+      video: {
+        frameRate: { ideal: 30 },
+        width: { ideal: 1920 },
+        height: { ideal: 1080 },
+      },
       audio: true,
     });
     await openScreen(false);
@@ -128,6 +132,49 @@ describe("media capture", () => {
       video: {
         width: { ideal: 1280 },
         height: { ideal: 720 },
+        frameRate: { ideal: 30 },
+        facingMode: "user",
+      },
+    });
+  });
+
+  it("asks for a portrait camera when the video is portrait", async () => {
+    const getUserMedia = vi.fn(async () => "camera");
+    setMediaDevices({ getUserMedia });
+    await openCamera(true, true);
+    expect(getUserMedia).toHaveBeenCalledWith({
+      video: {
+        width: { ideal: 1080 },
+        height: { ideal: 1920 },
+        frameRate: { ideal: 30 },
+        facingMode: "user",
+      },
+    });
+  });
+
+  it("keeps the small camera landscape even for a portrait video", async () => {
+    const getUserMedia = vi.fn(async () => "camera");
+    setMediaDevices({ getUserMedia });
+    await openCamera(false, true);
+    expect(getUserMedia).toHaveBeenCalledWith({
+      video: {
+        width: { ideal: 1280 },
+        height: { ideal: 720 },
+        frameRate: { ideal: 30 },
+        facingMode: "user",
+      },
+    });
+  });
+
+  it("asks for a full HD camera when the camera is the whole video", async () => {
+    const getUserMedia = vi.fn(async () => "camera");
+    setMediaDevices({ getUserMedia });
+    await openCamera(true);
+    expect(getUserMedia).toHaveBeenCalledWith({
+      video: {
+        width: { ideal: 1920 },
+        height: { ideal: 1080 },
+        frameRate: { ideal: 30 },
         facingMode: "user",
       },
     });

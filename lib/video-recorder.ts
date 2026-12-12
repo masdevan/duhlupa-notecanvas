@@ -1,7 +1,9 @@
 import { readBlobAsArrayBuffer } from "./audio-encoding";
 import { RecorderError, type RecordingResult } from "./audio-recorder";
+import { isPortraitOutput } from "./capture-aspect";
 import { usesCamera, type CaptureSettings } from "./capture-settings";
 import { startFrameTicker } from "./frame-ticker";
+import { loadLogoImage } from "./logo-image";
 import {
   isScreenCaptureSupported,
   isUserMediaSupported,
@@ -11,28 +13,38 @@ import {
   openScreen,
   stopStream,
 } from "./media-capture";
-import { computeOutputSize, drawComposite } from "./video-compositor";
+import {
+  computeCanvasSize,
+  drawComposite,
+} from "./video-compositor";
+import { formatDuration } from "./recordings";
 
 const PREFERRED_MIME_TYPES = [
-  "video/webm;codecs=vp9,opus",
+  "video/mp4;codecs=avc1.640028,mp4a.40.2",
   "video/webm;codecs=vp8,opus",
+  "video/webm;codecs=vp9,opus",
   "video/webm",
   "video/mp4",
 ];
 const FALLBACK_MIME_TYPE = "video/webm";
 const FRAME_RATE = 30;
 const FRAME_INTERVAL_MS = 1000 / FRAME_RATE;
-const MAX_OUTPUT_SIDE = 1920;
-const VIDEO_BITS_PER_SECOND = 2_500_000;
+const VIDEO_BITS_PER_SECOND = 6_000_000;
 const TIMESLICE_MS = 1000;
+const STOP_TIMEOUT_MS = 4000;
 
 export type ActiveVideoRecording = {
   stop: () => Promise<RecordingResult>;
   cancel: () => void;
 };
 
+type LiveState = {
+  startedAt: number;
+};
+
 export type VideoRecordingHandlers = {
   onInterrupted: () => void;
+  beforeStart?: () => Promise<boolean>;
 };
 
 type Cleanup = () => void;
@@ -43,10 +55,13 @@ type CaptureSources = {
   microphone: MediaStream | null;
 };
 
-type CompositeVideo = {
+type CanvasVideo = {
   track: MediaStreamTrack;
+  stopDrawing: Cleanup;
   close: Cleanup;
 };
+
+type FrameTrack = MediaStreamTrack & { requestFrame?: () => void };
 
 export function isVideoRecordingSupported(): boolean {
   return isUserMediaSupported() && typeof MediaRecorder !== "undefined";
@@ -69,7 +84,13 @@ async function openSources(
     streams.push(sources.screen);
   }
   if (usesCamera(settings)) {
-    sources.camera = await openCamera();
+    sources.camera = await openCamera(
+      settings.source === "camera",
+      isPortraitOutput(
+        settings.aspect,
+        typeof window === "undefined" ? null : window.screen,
+      ),
+    );
     streams.push(sources.camera);
   }
   if (settings.microphone) {
@@ -88,17 +109,35 @@ async function createFrameVideo(stream: MediaStream): Promise<HTMLVideoElement> 
   return video;
 }
 
-async function createCompositeVideo(
-  screen: MediaStream,
-  camera: MediaStream,
+function captureCanvasTrack(canvas: HTMLCanvasElement): {
+  track: FrameTrack | undefined;
+  push: () => void;
+} {
+  const manual: FrameTrack | undefined = canvas.captureStream(0).getVideoTracks()[0];
+  if (manual && typeof manual.requestFrame === "function") {
+    return { track: manual, push: () => manual.requestFrame?.() };
+  }
+  manual?.stop();
+  return {
+    track: canvas.captureStream(FRAME_RATE).getVideoTracks()[0],
+    push: () => undefined,
+  };
+}
+
+async function createCanvasVideo(
+  base: MediaStream,
+  camera: MediaStream | null,
   settings: CaptureSettings,
-): Promise<CompositeVideo> {
-  const screenVideo = await createFrameVideo(screen);
-  const cameraVideo = await createFrameVideo(camera);
-  const size = computeOutputSize(
+  live: LiveState,
+  fillCanvas: boolean,
+): Promise<CanvasVideo> {
+  const screenVideo = await createFrameVideo(base);
+  const cameraVideo = camera ? await createFrameVideo(camera) : null;
+  const logoImage = settings.logo ? await loadLogoImage(settings.logo) : null;
+  const size = computeCanvasSize(
     screenVideo.videoWidth,
     screenVideo.videoHeight,
-    MAX_OUTPUT_SIDE,
+    settings.aspect,
   );
   const canvas = document.createElement("canvas");
   canvas.width = size.width;
@@ -116,27 +155,57 @@ async function createCompositeVideo(
         width: screenVideo.videoWidth,
         height: screenVideo.videoHeight,
       },
-      camera: {
-        element: cameraVideo,
-        width: cameraVideo.videoWidth,
-        height: cameraVideo.videoHeight,
-      },
-      cameraPosition: settings.cameraPosition,
+      camera: cameraVideo
+        ? {
+            element: cameraVideo,
+            width: cameraVideo.videoWidth,
+            height: cameraVideo.videoHeight,
+          }
+        : null,
+      fillCanvas,
+      mirrorScreen: fillCanvas,
+      cameraPlacement: settings.cameraPlacement,
       cameraShape: settings.cameraShape,
       cameraSize: settings.cameraSize,
+      logo: logoImage
+        ? {
+            element: logoImage,
+            width: logoImage.naturalWidth,
+            height: logoImage.naturalHeight,
+            placement: settings.logoPlacement,
+            size: settings.logoSize,
+          }
+        : null,
+      timer: settings.timer
+        ? {
+            text: formatDuration(
+              live.startedAt > 0 ? Date.now() - live.startedAt : 0,
+            ),
+            style: settings.timerStyle,
+            size: settings.timerSize,
+            opacity: settings.timerOpacity,
+          }
+        : null,
     });
-  draw();
-  const track = canvas.captureStream(FRAME_RATE).getVideoTracks()[0];
+  const { track, push } = captureCanvasTrack(canvas);
   if (!track) {
     throw new RecorderError("unavailable");
   }
-  const stopTicker = startFrameTicker(draw, FRAME_INTERVAL_MS);
+  const render = () => {
+    draw();
+    push();
+  };
+  render();
+  const stopDrawing = startFrameTicker(render, FRAME_INTERVAL_MS);
   return {
     track,
+    stopDrawing,
     close: () => {
-      stopTicker();
+      stopDrawing();
       screenVideo.srcObject = null;
-      cameraVideo.srcObject = null;
+      if (cameraVideo) {
+        cameraVideo.srcObject = null;
+      }
     },
   };
 }
@@ -145,15 +214,26 @@ async function resolveVideoTrack(
   sources: CaptureSources,
   settings: CaptureSettings,
   cleanups: Cleanup[],
+  drawingStops: Cleanup[],
+  live: LiveState,
 ): Promise<MediaStreamTrack> {
   const { screen, camera } = sources;
+  const base = screen ?? camera;
   let track: MediaStreamTrack | undefined;
-  if (screen && camera) {
-    const composite = await createCompositeVideo(screen, camera, settings);
-    cleanups.push(composite.close);
-    track = composite.track;
-  } else {
-    track = (screen ?? camera)?.getVideoTracks()[0];
+  if (base) {
+    if (base.getVideoTracks().length === 0) {
+      throw new RecorderError("unavailable");
+    }
+    const canvasVideo = await createCanvasVideo(
+      base,
+      screen ? camera : null,
+      settings,
+      live,
+      screen === null,
+    );
+    cleanups.push(canvasVideo.close);
+    drawingStops.push(canvasVideo.stopDrawing);
+    track = canvasVideo.track;
   }
   if (!track) {
     throw new RecorderError("unavailable");
@@ -195,7 +275,7 @@ function watchInterruptions(
 export async function startVideoRecording(
   settings: CaptureSettings,
   handlers: VideoRecordingHandlers,
-): Promise<ActiveVideoRecording> {
+): Promise<ActiveVideoRecording | null> {
   const screenMissing =
     settings.source === "screen" && !isScreenCaptureSupported();
   if (!isVideoRecordingSupported() || screenMissing) {
@@ -203,10 +283,12 @@ export async function startVideoRecording(
   }
   const streams: MediaStream[] = [];
   const cleanups: Cleanup[] = [];
+  const drawingStops: Cleanup[] = [];
   const release = () => {
     cleanups.splice(0).forEach((cleanup) => cleanup());
     streams.splice(0).forEach(stopStream);
   };
+  const live: LiveState = { startedAt: 0 };
   let finished = false;
   let recorder: MediaRecorder;
   const mimeType = pickVideoMimeType();
@@ -214,7 +296,13 @@ export async function startVideoRecording(
 
   try {
     const sources = await openSources(settings, streams);
-    const videoTrack = await resolveVideoTrack(sources, settings, cleanups);
+    const videoTrack = await resolveVideoTrack(
+      sources,
+      settings,
+      cleanups,
+      drawingStops,
+      live,
+    );
     const audioTrack = resolveAudioTrack(sources, cleanups);
     const output = new MediaStream(
       audioTrack ? [videoTrack, audioTrack] : [videoTrack],
@@ -230,6 +318,10 @@ export async function startVideoRecording(
         }
       }),
     );
+    if (handlers.beforeStart && !(await handlers.beforeStart())) {
+      release();
+      return null;
+    }
   } catch (error) {
     release();
     throw error instanceof RecorderError ? error : new RecorderError("unavailable");
@@ -240,14 +332,20 @@ export async function startVideoRecording(
       chunks.push(event.data);
     }
   };
-  const startedAt = Date.now();
+  live.startedAt = Date.now();
   recorder.start(TIMESLICE_MS);
 
   return {
     stop: () =>
       new Promise<RecordingResult>((resolve, reject) => {
         finished = true;
-        recorder.onstop = () => {
+        let settled = false;
+        const finalize = () => {
+          if (settled) {
+            return;
+          }
+          settled = true;
+          window.clearTimeout(timeout);
           release();
           const type = recorder.mimeType || mimeType || FALLBACK_MIME_TYPE;
           readBlobAsArrayBuffer(new Blob(chunks, { type })).then(
@@ -255,20 +353,30 @@ export async function startVideoRecording(
               resolve({
                 data,
                 mimeType: type,
-                durationMs: Date.now() - startedAt,
+                durationMs: Date.now() - live.startedAt,
               }),
             reject,
           );
         };
+        const timeout = window.setTimeout(finalize, STOP_TIMEOUT_MS);
+        recorder.onstop = finalize;
         recorder.onerror = () => {
+          if (settled) {
+            return;
+          }
+          settled = true;
+          window.clearTimeout(timeout);
           release();
           reject(new RecorderError("unavailable"));
         };
         if (recorder.state === "inactive") {
+          settled = true;
+          window.clearTimeout(timeout);
           release();
           reject(new RecorderError("unavailable"));
           return;
         }
+        drawingStops.splice(0).forEach((stopDrawing) => stopDrawing());
         recorder.stop();
       }),
     cancel: () => {
