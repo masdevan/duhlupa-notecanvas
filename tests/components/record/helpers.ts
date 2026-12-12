@@ -57,8 +57,10 @@ export function installFakeAudio() {
   const originalCreate = URL.createObjectURL;
   const originalRevoke = URL.revokeObjectURL;
   let counter = 0;
-  const createObjectURL = vi.fn(() => `blob:audio-${(counter += 1)}`);
-  const revokeObjectURL = vi.fn();
+  const createObjectURL = vi.fn<(obj: Blob | MediaSource) => string>(
+    () => `blob:audio-${(counter += 1)}`,
+  );
+  const revokeObjectURL = vi.fn<(url: string) => void>();
   URL.createObjectURL = createObjectURL;
   URL.revokeObjectURL = revokeObjectURL;
   return {

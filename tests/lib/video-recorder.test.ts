@@ -1,4 +1,12 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type Mock,
+} from "vitest";
 import { RecorderError } from "../../lib/audio-recorder";
 import {
   DEFAULT_CAPTURE_SETTINGS,
@@ -147,7 +155,7 @@ function settings(patch: Partial<CaptureSettings> = {}): CaptureSettings {
 const handlers = () => ({ onInterrupted: vi.fn() });
 
 let compositeTrack: FakeTrack;
-let captureStream: ReturnType<typeof vi.fn>;
+let captureStream: Mock<(fps: number) => unknown>;
 let stopTicker: ReturnType<typeof vi.fn>;
 let tick: (() => void) | null;
 let hasContext: boolean;
@@ -172,7 +180,9 @@ describe("video recorder", () => {
     vi.mocked(startFrameTicker).mockReset();
 
     compositeTrack = createTrack("video");
-    captureStream = vi.fn(() => new FakeMediaStream([compositeTrack]));
+    captureStream = vi.fn<(fps: number) => unknown>(
+      () => new FakeMediaStream([compositeTrack]),
+    );
     stopTicker = vi.fn();
     tick = null;
     hasContext = true;

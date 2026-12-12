@@ -113,8 +113,10 @@ describe("RecordHeader", () => {
       <RecordHeader
         folderName={null}
         locked={false}
+        downloadDisabled={false}
         onBack={vi.fn()}
         onNewFolder={vi.fn()}
+        onDownloadFolder={vi.fn()}
         onDeleteFolder={vi.fn()}
       />,
     );

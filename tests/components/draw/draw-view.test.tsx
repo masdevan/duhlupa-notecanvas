@@ -892,7 +892,9 @@ describe("DrawView", () => {
     drag(canvas, { x: 50, y: 64 }, { x: 51, y: 64 });
     expect(hasDrawing()).toBe(true);
     touchTap(canvas, { x: 50, y: 64 });
-    expect(hasDrawing()).toBe(false);
+    await waitFor(async () => {
+      expect((await storedDrawings()).drawings[0].shapes).toHaveLength(0);
+    });
   });
 
   it("selects with a finger from further away than with a mouse", async () => {
@@ -948,6 +950,201 @@ describe("DrawView", () => {
     const shapes = (await storedDrawings()).drawings[0].shapes;
     expect(shapes).toHaveLength(2);
     expect(shapes[1].points[0]).toEqual({ x: 26, y: 26 });
+  });
+
+  function touchDown(canvas: HTMLElement, point: Point, pointerId = 7) {
+    fireEvent.pointerDown(canvas, {
+      pointerId,
+      pointerType: "touch",
+      clientX: point.x,
+      clientY: point.y,
+    });
+  }
+
+  function touchMove(canvas: HTMLElement, point: Point, pointerId = 7) {
+    fireEvent.pointerMove(canvas, {
+      pointerId,
+      pointerType: "touch",
+      clientX: point.x,
+      clientY: point.y,
+    });
+  }
+
+  function touchUp(canvas: HTMLElement, pointerId = 7) {
+    fireEvent.pointerUp(canvas, { pointerId, pointerType: "touch" });
+  }
+
+  function wait(ms: number) {
+    return act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, ms));
+    });
+  }
+
+  function toolsActive() {
+    return screen.getByLabelText("Tools").getAttribute("data-active") === "true";
+  }
+
+  async function renderWithRectangleSelected() {
+    const canvas = await renderView();
+    chooseTool("Rectangle");
+    drag(canvas, { x: 10, y: 10 }, { x: 100, y: 60 });
+    chooseTool("Select");
+    return canvas;
+  }
+
+  it("pans with one finger dragging empty space in the select tool", async () => {
+    const canvas = await renderView();
+    chooseTool("Rectangle");
+    drag(canvas, { x: 300, y: 300 }, { x: 400, y: 350 });
+    chooseTool("Select");
+    touchTap(canvas, { x: 100, y: 325 });
+    expect(
+      screen.queryByRole("toolbar", { name: "Selection actions" }),
+    ).not.toBeInTheDocument();
+    touchDown(canvas, { x: 400, y: 500 });
+    touchMove(canvas, { x: 200, y: 500 });
+    touchUp(canvas);
+    touchTap(canvas, { x: 100, y: 325 });
+    expect(
+      screen.getByRole("toolbar", { name: "Selection actions" }),
+    ).toBeInTheDocument();
+  });
+
+  it("does not select anything when a finger only pans", async () => {
+    const canvas = await renderWithRectangleSelected();
+    touchDown(canvas, { x: 200, y: 200 });
+    touchMove(canvas, { x: 5, y: 5 });
+    touchUp(canvas);
+    expect(
+      screen.queryByRole("toolbar", { name: "Selection actions" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("selects an area after a long press followed by a drag", async () => {
+    const canvas = await renderWithRectangleSelected();
+    touchDown(canvas, { x: 200, y: 200 });
+    await wait(500);
+    touchMove(canvas, { x: 5, y: 5 });
+    touchUp(canvas);
+    expect(
+      screen.getByRole("toolbar", { name: "Selection actions" }),
+    ).toBeInTheDocument();
+  });
+
+  it("cancels the long press when the finger moves first", async () => {
+    const canvas = await renderWithRectangleSelected();
+    touchDown(canvas, { x: 200, y: 200 });
+    touchMove(canvas, { x: 150, y: 200 });
+    await wait(500);
+    touchMove(canvas, { x: 5, y: 5 });
+    touchUp(canvas);
+    expect(
+      screen.queryByRole("toolbar", { name: "Selection actions" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("tolerates a small finger wobble during a long press", async () => {
+    const canvas = await renderWithRectangleSelected();
+    touchDown(canvas, { x: 200, y: 200 });
+    touchMove(canvas, { x: 204, y: 203 });
+    await wait(500);
+    touchMove(canvas, { x: 5, y: 5 });
+    touchUp(canvas);
+    expect(
+      screen.getByRole("toolbar", { name: "Selection actions" }),
+    ).toBeInTheDocument();
+  });
+
+  it("still moves a shape with one finger in the select tool", async () => {
+    const canvas = await renderWithRectangleSelected();
+    touchDown(canvas, { x: 10, y: 35 });
+    touchMove(canvas, { x: 60, y: 35 });
+    touchUp(canvas);
+    await waitFor(async () => {
+      const [shape] = (await storedDrawings()).drawings[0].shapes;
+      expect(shape.points[0].x).toBe(60);
+    });
+  });
+
+  it("keeps drawing with one finger in a drawing tool", async () => {
+    const canvas = await renderView();
+    chooseTool("Line");
+    touchDown(canvas, { x: 10, y: 10 });
+    touchMove(canvas, { x: 100, y: 60 });
+    touchUp(canvas);
+    expect(hasDrawing()).toBe(true);
+    expect(toolsActive()).toBe(false);
+  });
+
+  it("switches to the select tool on a quick double tap", async () => {
+    const canvas = await renderView();
+    chooseTool("Pen");
+    touchTap(canvas, { x: 100, y: 100 });
+    touchTap(canvas, { x: 104, y: 102 });
+    expect(toolsActive()).toBe(true);
+    await wait(400);
+    expect(hasDrawing()).toBe(false);
+  });
+
+  it("switches to the select tool after drawing then double tapping", async () => {
+    const canvas = await renderView();
+    chooseTool("Rectangle");
+    touchDown(canvas, { x: 10, y: 10 });
+    touchMove(canvas, { x: 100, y: 60 });
+    touchUp(canvas);
+    touchTap(canvas, { x: 200, y: 200 });
+    touchTap(canvas, { x: 200, y: 200 });
+    expect(toolsActive()).toBe(true);
+    expect(hasDrawing()).toBe(true);
+  });
+
+  it("draws a dot on a single tap with the pen after a short delay", async () => {
+    const canvas = await renderView();
+    chooseTool("Pen");
+    touchTap(canvas, { x: 100, y: 100 });
+    expect(toolsActive()).toBe(false);
+    await waitFor(async () => {
+      expect((await storedDrawings()).drawings[0].shapes).toHaveLength(1);
+    });
+  });
+
+  it("does not treat two distant taps as a double tap", async () => {
+    const canvas = await renderView();
+    chooseTool("Pen");
+    touchTap(canvas, { x: 100, y: 100 });
+    touchTap(canvas, { x: 300, y: 300 });
+    expect(toolsActive()).toBe(false);
+    await waitFor(async () => {
+      expect((await storedDrawings()).drawings[0].shapes).toHaveLength(2);
+    });
+  });
+
+  it("does not treat slow taps as a double tap", async () => {
+    const canvas = await renderView();
+    chooseTool("Pen");
+    touchTap(canvas, { x: 100, y: 100 });
+    await wait(400);
+    touchTap(canvas, { x: 100, y: 100 });
+    expect(toolsActive()).toBe(false);
+  });
+
+  it("does not switch tools when a mouse double clicks", async () => {
+    const canvas = await renderView();
+    chooseTool("Pen");
+    click(canvas, { x: 100, y: 100 });
+    click(canvas, { x: 100, y: 100 });
+    expect(toolsActive()).toBe(false);
+  });
+
+  it("does not switch tools for a pinch right after a tap", async () => {
+    const canvas = await renderView();
+    chooseTool("Pen");
+    touchTap(canvas, { x: 100, y: 100 });
+    touchDown(canvas, { x: 300, y: 300 }, 8);
+    touchDown(canvas, { x: 350, y: 300 }, 9);
+    touchUp(canvas, 8);
+    touchUp(canvas, 9);
+    expect(toolsActive()).toBe(false);
   });
 
   it("zooms by pinching with two fingers", async () => {

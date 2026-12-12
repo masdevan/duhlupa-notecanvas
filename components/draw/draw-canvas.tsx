@@ -68,6 +68,12 @@ import type {
 const MIN_POINT_DISTANCE = 1;
 const MIDDLE_BUTTON = 1;
 const RIGHT_BUTTON = 2;
+const TAP_MAX_MS = 250;
+const TAP_SLOP = 10;
+const DOUBLE_TAP_MS = 300;
+const DOUBLE_TAP_DISTANCE = 40;
+const LONG_PRESS_MS = 400;
+const LONG_PRESS_VIBRATION_MS = 15;
 
 type DrawCanvasProps = {
   shapes: DrawingShape[];
@@ -99,6 +105,19 @@ type Gesture = {
   originals?: DrawingShape[];
   bounds?: DrawingBounds;
   baseIds?: number[];
+  pressTimer?: number;
+};
+
+type TouchTap = {
+  pointerId: number;
+  time: number;
+  point: DrawingPoint;
+  moved: boolean;
+};
+
+type PendingCommit = {
+  timer: number;
+  commit: () => void;
 };
 
 type PinchState = {
@@ -149,6 +168,9 @@ export default function DrawCanvas({
   const erasedRef = useRef<Set<number>>(new Set());
   const touchesRef = useRef<Map<number, DrawingPoint>>(new Map());
   const pinchRef = useRef<PinchState | null>(null);
+  const tapRef = useRef<TouchTap | null>(null);
+  const lastTapRef = useRef<{ time: number; point: DrawingPoint } | null>(null);
+  const pendingRef = useRef<PendingCommit | null>(null);
   const textEditorRef = useRef<TextEditor | null>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [draft, setDraft] = useState<DrawingShape | null>(null);
@@ -257,7 +279,56 @@ export default function DrawCanvas({
     setMarquee(next);
   }
 
+  function clearPress(gesture: Gesture | null) {
+    if (gesture?.pressTimer !== undefined) {
+      window.clearTimeout(gesture.pressTimer);
+      gesture.pressTimer = undefined;
+    }
+  }
+
+  function releasePending(): PendingCommit | null {
+    const pending = pendingRef.current;
+    if (!pending) {
+      return null;
+    }
+    window.clearTimeout(pending.timer);
+    pendingRef.current = null;
+    updateDraft(null);
+    erasedRef.current = new Set();
+    setErasedIds([]);
+    return pending;
+  }
+
+  function flushPending() {
+    releasePending()?.commit();
+  }
+
+  function holdPending(
+    finished: DrawingShape | null,
+    erased: number[],
+    commit: () => void,
+  ) {
+    updateDraft(finished);
+    erasedRef.current = new Set(erased);
+    setErasedIds(erased);
+    pendingRef.current = {
+      commit,
+      timer: window.setTimeout(flushPending, DOUBLE_TAP_MS),
+    };
+  }
+
+  useEffect(
+    () => () => {
+      clearPress(gestureRef.current);
+      if (pendingRef.current) {
+        window.clearTimeout(pendingRef.current.timer);
+      }
+    },
+    [],
+  );
+
   function resetGesture() {
+    clearPress(gestureRef.current);
     gestureRef.current = null;
     erasedRef.current = new Set();
     setErasedIds([]);
@@ -352,10 +423,18 @@ export default function DrawCanvas({
     if (event.pointerType !== "touch") {
       return false;
     }
-    touchesRef.current.set(event.pointerId, toScreenPoint(event));
+    const point = toScreenPoint(event);
+    touchesRef.current.set(event.pointerId, point);
     if (touchesRef.current.size < 2) {
+      tapRef.current = {
+        pointerId: event.pointerId,
+        time: performance.now(),
+        point,
+        moved: false,
+      };
       return false;
     }
+    tapRef.current = null;
     resetGesture();
     pinchRef.current = readPinch();
     return true;
@@ -374,6 +453,41 @@ export default function DrawCanvas({
       last: screenPoint,
     };
     setPanning(true);
+  }
+
+  function startTouchPan(
+    base: Omit<Gesture, "mode">,
+    screenPoint: DrawingPoint,
+    point: DrawingPoint,
+  ) {
+    const gesture: Gesture = { ...base, mode: "pan", start: screenPoint };
+    gesture.pressTimer = window.setTimeout(() => {
+      if (gestureRef.current !== gesture) {
+        return;
+      }
+      gesture.pressTimer = undefined;
+      gesture.mode = "marquee";
+      gesture.start = point;
+      gesture.baseIds = [];
+      if (typeof navigator.vibrate === "function") {
+        navigator.vibrate(LONG_PRESS_VIBRATION_MS);
+      }
+    }, LONG_PRESS_MS);
+    gestureRef.current = gesture;
+  }
+
+  function isDoubleTap(event: React.PointerEvent<HTMLCanvasElement>) {
+    const last = lastTapRef.current;
+    lastTapRef.current = null;
+    return (
+      event.pointerType === "touch" &&
+      touchesRef.current.size === 0 &&
+      tool !== "select" &&
+      tool !== "text" &&
+      last !== null &&
+      performance.now() - last.time <= DOUBLE_TAP_MS &&
+      distanceBetween(last.point, toScreenPoint(event)) <= DOUBLE_TAP_DISTANCE
+    );
   }
 
   function startSelectGesture(
@@ -434,6 +548,10 @@ export default function DrawCanvas({
     if (!event.shiftKey && selectedIds.length > 0) {
       onSelectionChange([]);
     }
+    if (event.pointerType === "touch") {
+      startTouchPan(base, screenPoint, point);
+      return;
+    }
     gestureRef.current = {
       ...base,
       mode: "marquee",
@@ -443,6 +561,14 @@ export default function DrawCanvas({
 
   function handlePointerDown(event: React.PointerEvent<HTMLCanvasElement>) {
     capturePointer(event);
+    if (isDoubleTap(event)) {
+      releasePending();
+      trackTouch(event);
+      tapRef.current = null;
+      onSelectTool();
+      return;
+    }
+    flushPending();
     if (trackTouch(event)) {
       return;
     }
@@ -593,6 +719,15 @@ export default function DrawCanvas({
   }
 
   function handlePointerMove(event: React.PointerEvent<HTMLCanvasElement>) {
+    const tap = tapRef.current;
+    if (
+      tap &&
+      tap.pointerId === event.pointerId &&
+      !tap.moved &&
+      distanceBetween(tap.point, toScreenPoint(event)) > TAP_SLOP
+    ) {
+      tap.moved = true;
+    }
     if (touchesRef.current.has(event.pointerId) && touchesRef.current.size >= 2) {
       pinchTouches(event);
       return;
@@ -609,6 +744,12 @@ export default function DrawCanvas({
     }
     const screenPoint = toScreenPoint(event);
     if (gesture.mode === "pan") {
+      if (gesture.pressTimer !== undefined) {
+        if (distanceBetween(gesture.start, screenPoint) <= TAP_SLOP) {
+          return;
+        }
+        clearPress(gesture);
+      }
       const deltaX = gesture.last.x - screenPoint.x;
       const deltaY = gesture.last.y - screenPoint.y;
       onViewChange((current) => panView(current, deltaX, deltaY));
@@ -653,8 +794,22 @@ export default function DrawCanvas({
     }
   }
 
+  function consumeTap(event: React.PointerEvent<HTMLCanvasElement>) {
+    const tap = tapRef.current;
+    if (!tap || tap.pointerId !== event.pointerId) {
+      return false;
+    }
+    tapRef.current = null;
+    const isTap = !tap.moved && performance.now() - tap.time <= TAP_MAX_MS;
+    if (isTap) {
+      lastTapRef.current = { time: performance.now(), point: tap.point };
+    }
+    return isTap;
+  }
+
   function handlePointerUp(event: React.PointerEvent<HTMLCanvasElement>) {
     releaseTouch(event.pointerId);
+    const tapped = consumeTap(event);
     const gesture = gestureRef.current;
     if (!gesture || gesture.pointerId !== event.pointerId) {
       return;
@@ -672,16 +827,26 @@ export default function DrawCanvas({
       finishSelectGesture(gesture, result, area);
       return;
     }
-    if (erased.length > 0) {
-      onEraseShapes(erased);
+    const commit = () => {
+      if (erased.length > 0) {
+        onEraseShapes(erased);
+      }
+      if (finished && isShapeDrawable(finished)) {
+        onAddShape({ ...finished, id: nextId });
+      }
+    };
+    if (tapped && (erased.length > 0 || finished)) {
+      holdPending(finished, erased, commit);
+      return;
     }
-    if (finished && isShapeDrawable(finished)) {
-      onAddShape(finished);
-    }
+    commit();
   }
 
   function handlePointerCancel(event: React.PointerEvent<HTMLCanvasElement>) {
     releaseTouch(event.pointerId);
+    if (tapRef.current?.pointerId === event.pointerId) {
+      tapRef.current = null;
+    }
     if (gestureRef.current?.pointerId === event.pointerId) {
       resetGesture();
     }
