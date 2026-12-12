@@ -159,6 +159,22 @@ function settings(patch: Partial<CaptureSettings> = {}): CaptureSettings {
 
 const handlers = () => ({ onInterrupted: vi.fn() });
 
+const PREVIEW_WIDTH = 480;
+
+function frames() {
+  return vi
+    .mocked(drawComposite)
+    .mock.calls.map(([, input]) => input)
+    .filter((input) => input.canvasWidth > PREVIEW_WIDTH);
+}
+
+function previewFrames() {
+  return vi
+    .mocked(drawComposite)
+    .mock.calls.map(([, input]) => input)
+    .filter((input) => input.canvasWidth <= PREVIEW_WIDTH);
+}
+
 async function record(
   config: CaptureSettings,
   recordingHandlers: VideoRecordingHandlers,
@@ -404,7 +420,7 @@ describe("video recorder", () => {
     tick?.();
     tick?.();
     expect(requestFrame).toHaveBeenCalledTimes(3);
-    expect(drawComposite).toHaveBeenCalledTimes(3);
+    expect(frames()).toHaveLength(3);
   });
 
   it("falls back to a timed canvas stream without manual frames", async () => {
@@ -487,10 +503,94 @@ describe("video recorder", () => {
     expect(vi.mocked(drawComposite).mock.calls[0][1].timer?.text).toBe("0:00");
     vi.advanceTimersByTime(65_000);
     tick?.();
-    const last = vi.mocked(drawComposite).mock.calls.at(-1)?.[1];
+    const last = frames().at(-1);
     expect(last?.timer?.text).toBe("1:05");
     active.cancel();
     vi.useRealTimers();
+  });
+
+  it("hands out a small preview canvas with the same shape as the recording", async () => {
+    wireSources(createSources());
+    const active = await record(settings(), handlers());
+    expect(active.previewCanvas.width).toBe(480);
+    expect(active.previewCanvas.height).toBe(270);
+  });
+
+  it("keeps the preview small for a portrait recording", async () => {
+    wireSources(createSources());
+    const active = await record(settings({ aspect: "portrait" }), handlers());
+    expect(active.previewCanvas.width).toBe(480);
+    expect(active.previewCanvas.height).toBe(853);
+  });
+
+  it("draws the preview now and then without the screen", async () => {
+    wireSources(createSources());
+    await record(settings({ timer: true }), handlers());
+    expect(previewFrames()).toHaveLength(0);
+    tick?.();
+    tick?.();
+    expect(previewFrames()).toHaveLength(1);
+    expect(frames()).toHaveLength(3);
+    const preview = previewFrames()[0];
+    expect(preview.screen).toBeNull();
+    expect(preview.camera).not.toBeNull();
+    expect(preview.timer).not.toBeNull();
+    expect(preview).toMatchObject({ canvasWidth: 480, canvasHeight: 270 });
+  });
+
+  it("shows the camera itself in the preview of a camera only recording", async () => {
+    wireSources(createSources());
+    await record(settings({ source: "camera" }), handlers());
+    tick?.();
+    tick?.();
+    const preview = previewFrames()[0];
+    expect(preview.screen).not.toBeNull();
+    expect(preview.fillCanvas).toBe(true);
+  });
+
+  it("follows live changes in the preview", async () => {
+    wireSources(createSources());
+    const active = await record(settings({ timer: true }), handlers());
+    active.update({ cameraPlacement: { x: 1, y: 1 }, timerStyle: "outline" });
+    tick?.();
+    tick?.();
+    const preview = previewFrames()[0];
+    expect(preview.cameraPlacement).toEqual({ x: 1, y: 1 });
+    expect(preview.timer?.style).toBe("outline");
+  });
+
+  it("moves the camera and logo and restyles the timer while recording", async () => {
+    wireSources(createSources());
+    const active = await record(
+      settings({ timer: true, timerStyle: "pill", logo: "data:image/png;base64,AAAA" }),
+      handlers(),
+    );
+    active.update({ cameraPlacement: { x: 1, y: 0 } });
+    active.update({ logoPlacement: { x: 0, y: 1 }, timerStyle: "red" });
+    tick?.();
+    const last = frames().at(-1);
+    expect(last?.cameraPlacement).toEqual({ x: 1, y: 0 });
+    expect(last?.logo?.placement).toEqual({ x: 0, y: 1 });
+    expect(last?.timer?.style).toBe("red");
+  });
+
+  it("keeps earlier live changes when another one is made", async () => {
+    wireSources(createSources());
+    const active = await record(settings({ timer: true }), handlers());
+    active.update({ cameraPlacement: { x: 1, y: 1 } });
+    active.update({ timerStyle: "outline" });
+    tick?.();
+    const last = frames().at(-1);
+    expect(last?.cameraPlacement).toEqual({ x: 1, y: 1 });
+    expect(last?.timer?.style).toBe("outline");
+  });
+
+  it("starts from the chosen settings until something is changed", async () => {
+    wireSources(createSources());
+    await record(settings({ cameraPlacement: { x: 0.3, y: 0.7 } }), handlers());
+    tick?.();
+    const last = frames().at(-1);
+    expect(last?.cameraPlacement).toEqual({ x: 0.3, y: 0.7 });
   });
 
   it("passes the chosen timer look to every frame", async () => {

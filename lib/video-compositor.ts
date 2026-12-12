@@ -54,7 +54,7 @@ export type TimerOverlay = {
 type CompositeInput = {
   canvasWidth: number;
   canvasHeight: number;
-  screen: VideoFrameSource;
+  screen: VideoFrameSource | null;
   camera: VideoFrameSource | null;
   cameraPlacement: Placement;
   cameraShape: CameraShape;
@@ -354,13 +354,12 @@ export function drawTimer(
   ctx.restore();
 }
 
-export function drawComposite(
+function drawScreen(
   ctx: CanvasRenderingContext2D,
   input: CompositeInput,
+  screen: VideoFrameSource,
 ) {
-  const { canvasWidth, canvasHeight, screen, camera, logo, timer } = input;
-  ctx.fillStyle = BACKGROUND_COLOR;
-  ctx.fillRect(0, 0, canvasWidth, canvasHeight);
+  const { canvasWidth, canvasHeight } = input;
   const target = computeContainRect(
     screen.width,
     screen.height,
@@ -399,6 +398,18 @@ export function drawComposite(
     );
   }
   ctx.restore();
+}
+
+export function drawComposite(
+  ctx: CanvasRenderingContext2D,
+  input: CompositeInput,
+) {
+  const { canvasWidth, canvasHeight, screen, camera, logo, timer } = input;
+  ctx.fillStyle = BACKGROUND_COLOR;
+  ctx.fillRect(0, 0, canvasWidth, canvasHeight);
+  if (screen) {
+    drawScreen(ctx, input, screen);
+  }
   if (logo && logo.width > 0 && logo.height > 0) {
     drawLogo(
       ctx,

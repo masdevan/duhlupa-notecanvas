@@ -79,7 +79,9 @@ function makeActive(durationMs = 5000) {
     durationMs,
   }));
   const cancel = vi.fn();
-  return { active: { stop, cancel }, stop, cancel };
+  const update = vi.fn();
+  const previewCanvas = document.createElement("canvas");
+  return { active: { stop, cancel, update, previewCanvas }, stop, cancel, update, previewCanvas };
 }
 
 function commitExtraFolder() {
@@ -389,6 +391,50 @@ describe("ScreenView", () => {
     })();
     startMock.mock.calls[0][1].onInterrupted();
     await waitFor(() => expect(active.stop).toHaveBeenCalled());
+  });
+
+  it("shows what is being recorded while recording", async () => {
+    await renderCreate();
+    const { previewCanvas } = await startAndWait();
+    expect(screen.getByLabelText("Live preview")).toContainElement(previewCanvas);
+  });
+
+  it("moves the camera in the recording and in the controls", async () => {
+    await renderCreate();
+    const { update } = await startAndWait();
+    expect(screen.getByLabelText("Camera position")).toHaveValue("bottom-left");
+    fireEvent.change(screen.getByLabelText("Camera position"), { target: { value: "top-right" } });
+    expect(update).toHaveBeenCalledWith({ cameraPlacement: { x: 1, y: 0 } });
+    expect(screen.getByLabelText("Camera position")).toHaveValue("top-right");
+  });
+
+  it("changes the timer style and moves the logo while recording", async () => {
+    saveCaptureSettings({
+      ...DEFAULT_CAPTURE_SETTINGS,
+      timer: true,
+      logo: "data:image/png;base64,AAAA",
+    });
+    await renderCreate();
+    const { update } = await startAndWait();
+    fireEvent.change(screen.getByLabelText("Timer style"), { target: { value: "red" } });
+    fireEvent.change(screen.getByLabelText("Logo position"), { target: { value: "bottom-right" } });
+    expect(update).toHaveBeenCalledWith({ timerStyle: "red" });
+    expect(update).toHaveBeenCalledWith({ logoPlacement: { x: 1, y: 1 } });
+    expect(screen.getByLabelText("Timer style")).toHaveValue("red");
+  });
+
+  it("keeps live changes out of the saved settings", async () => {
+    await renderCreate();
+    await startAndWait();
+    fireEvent.change(screen.getByLabelText("Camera position"), { target: { value: "top-right" } });
+    expect(loadCaptureSettings().cameraPlacement).toEqual({ x: 0, y: 1 });
+  });
+
+  it("removes the live preview when the recording is saved", async () => {
+    await renderCreate();
+    await startAndWait();
+    fireEvent.click(screen.getByLabelText("Stop recording"));
+    await waitFor(() => expect(screen.queryByLabelText("Live preview")).not.toBeInTheDocument());
   });
 
   it("locks leaving the folder while recording", async () => {

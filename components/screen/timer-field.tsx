@@ -1,6 +1,7 @@
 "use client";
 
 import IconTimer from "../icons/timer";
+import { TIMER_STYLE_OPTIONS } from "./capture-options";
 import FieldRow from "./field-row";
 import SelectField, { type Option } from "./select-field";
 import ToggleField from "./toggle-field";
@@ -8,7 +9,6 @@ import type {
   CaptureSettings,
   TimerOpacity,
   TimerSize,
-  TimerStyle,
 } from "../../lib/capture-settings";
 
 type TimerFieldProps = {
@@ -17,13 +17,6 @@ type TimerFieldProps = {
   onChange: (settings: CaptureSettings) => void;
 };
 
-const STYLE_OPTIONS: readonly Option<TimerStyle>[] = [
-  { value: "pill", label: "Pill" },
-  { value: "square", label: "Square" },
-  { value: "red", label: "Red" },
-  { value: "outline", label: "Outline" },
-  { value: "text", label: "Text only" },
-];
 const SIZE_OPTIONS: readonly Option<TimerSize>[] = [
   { value: "small", label: "Small" },
   { value: "medium", label: "Medium" },
@@ -56,7 +49,7 @@ export default function TimerField({
           <SelectField
             label="Timer style"
             value={settings.timerStyle}
-            options={STYLE_OPTIONS}
+            options={TIMER_STYLE_OPTIONS}
             disabled={disabled}
             onChange={(timerStyle) => onChange({ ...settings, timerStyle })}
           />

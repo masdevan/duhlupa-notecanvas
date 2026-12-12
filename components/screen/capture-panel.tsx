@@ -2,6 +2,8 @@
 
 import CapturePreview from "./capture-preview";
 import CaptureSettingsForm from "./capture-settings-form";
+import LiveControls from "./live-controls";
+import LivePreview from "./live-preview";
 import RecordControls, { type CaptureStatus } from "./record-controls";
 import { useCameraPreview } from "./use-camera-preview";
 import {
@@ -9,6 +11,7 @@ import {
   usesCamera,
   type CaptureSettings,
 } from "../../lib/capture-settings";
+import type { LiveOverlayPatch } from "../../lib/video-recorder";
 
 type CapturePanelProps = {
   settings: CaptureSettings;
@@ -17,6 +20,8 @@ type CapturePanelProps = {
   error: string | null;
   supported: boolean;
   screenSupported: boolean;
+  previewCanvas: HTMLCanvasElement | null;
+  onLiveChange: (patch: LiveOverlayPatch) => void;
   onSettingsChange: (settings: CaptureSettings) => void;
   onStart: () => void;
   onStop: () => void;
@@ -29,11 +34,14 @@ export default function CapturePanel({
   error,
   supported,
   screenSupported,
+  previewCanvas,
+  onLiveChange,
   onSettingsChange,
   onStart,
   onStop,
 }: CapturePanelProps) {
   const idle = status === "idle";
+  const recording = status === "recording";
   const preview = useCameraPreview(idle && supported && usesCamera(settings));
 
   const controls = (
@@ -59,7 +67,11 @@ export default function CapturePanel({
             onPlacementChange={(patch) => onSettingsChange({ ...settings, ...patch })}
           />
         )}
+        {recording && previewCanvas && <LivePreview canvas={previewCanvas} />}
         {controls}
+        {recording && (
+          <LiveControls settings={settings} onChange={onLiveChange} />
+        )}
         {idle && (
           <CaptureSettingsForm
             settings={settings}

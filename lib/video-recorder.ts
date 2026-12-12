@@ -29,17 +29,26 @@ const PREFERRED_MIME_TYPES = [
 const FALLBACK_MIME_TYPE = "video/webm";
 const FRAME_RATE = 30;
 const FRAME_INTERVAL_MS = 1000 / FRAME_RATE;
+const PREVIEW_WIDTH = 480;
+const PREVIEW_FRAME_STEP = 3;
 const VIDEO_BITS_PER_SECOND = 6_000_000;
 const TIMESLICE_MS = 1000;
 const STOP_TIMEOUT_MS = 4000;
 
+export type LiveOverlayPatch = Partial<
+  Pick<CaptureSettings, "cameraPlacement" | "logoPlacement" | "timerStyle">
+>;
+
 export type ActiveVideoRecording = {
   stop: () => Promise<RecordingResult>;
   cancel: () => void;
+  update: (patch: LiveOverlayPatch) => void;
+  previewCanvas: HTMLCanvasElement;
 };
 
 type LiveState = {
   startedAt: number;
+  patch: LiveOverlayPatch;
 };
 
 export type VideoRecordingHandlers = {
@@ -57,6 +66,7 @@ type CaptureSources = {
 
 type CanvasVideo = {
   track: MediaStreamTrack;
+  preview: HTMLCanvasElement;
   stopDrawing: Cleanup;
   close: Cleanup;
 };
@@ -146,15 +156,27 @@ async function createCanvasVideo(
   if (!context || typeof canvas.captureStream !== "function") {
     throw new RecorderError("unsupported");
   }
-  const draw = () =>
-    drawComposite(context, {
-      canvasWidth: size.width,
-      canvasHeight: size.height,
-      screen: {
-        element: screenVideo,
-        width: screenVideo.videoWidth,
-        height: screenVideo.videoHeight,
-      },
+  const preview = document.createElement("canvas");
+  preview.width = Math.min(PREVIEW_WIDTH, size.width);
+  preview.height = Math.round((preview.width * size.height) / size.width);
+  const previewContext = preview.getContext("2d");
+  const draw = (
+    target: CanvasRenderingContext2D,
+    width: number,
+    height: number,
+    withScreen: boolean,
+  ) => {
+    const current = { ...settings, ...live.patch };
+    drawComposite(target, {
+      canvasWidth: width,
+      canvasHeight: height,
+      screen: withScreen
+        ? {
+            element: screenVideo,
+            width: screenVideo.videoWidth,
+            height: screenVideo.videoHeight,
+          }
+        : null,
       camera: cameraVideo
         ? {
             element: cameraVideo,
@@ -164,7 +186,7 @@ async function createCanvasVideo(
         : null,
       fillCanvas,
       mirrorScreen: fillCanvas,
-      cameraPlacement: settings.cameraPlacement,
+      cameraPlacement: current.cameraPlacement,
       cameraShape: settings.cameraShape,
       cameraSize: settings.cameraSize,
       logo: logoImage
@@ -172,7 +194,7 @@ async function createCanvasVideo(
             element: logoImage,
             width: logoImage.naturalWidth,
             height: logoImage.naturalHeight,
-            placement: settings.logoPlacement,
+            placement: current.logoPlacement,
             size: settings.logoSize,
           }
         : null,
@@ -181,24 +203,31 @@ async function createCanvasVideo(
             text: formatDuration(
               live.startedAt > 0 ? Date.now() - live.startedAt : 0,
             ),
-            style: settings.timerStyle,
+            style: current.timerStyle,
             size: settings.timerSize,
             opacity: settings.timerOpacity,
           }
         : null,
     });
+  };
   const { track, push } = captureCanvasTrack(canvas);
   if (!track) {
     throw new RecorderError("unavailable");
   }
+  let frame = 0;
   const render = () => {
-    draw();
+    draw(context, size.width, size.height, true);
     push();
+    frame += 1;
+    if (previewContext && frame % PREVIEW_FRAME_STEP === 0) {
+      draw(previewContext, preview.width, preview.height, fillCanvas);
+    }
   };
   render();
   const stopDrawing = startFrameTicker(render, FRAME_INTERVAL_MS);
   return {
     track,
+    preview,
     stopDrawing,
     close: () => {
       stopDrawing();
@@ -216,15 +245,15 @@ async function resolveVideoTrack(
   cleanups: Cleanup[],
   drawingStops: Cleanup[],
   live: LiveState,
-): Promise<MediaStreamTrack> {
+): Promise<{ track: MediaStreamTrack; preview: HTMLCanvasElement }> {
   const { screen, camera } = sources;
   const base = screen ?? camera;
-  let track: MediaStreamTrack | undefined;
+  let canvasVideo: CanvasVideo | undefined;
   if (base) {
     if (base.getVideoTracks().length === 0) {
       throw new RecorderError("unavailable");
     }
-    const canvasVideo = await createCanvasVideo(
+    canvasVideo = await createCanvasVideo(
       base,
       screen ? camera : null,
       settings,
@@ -233,12 +262,11 @@ async function resolveVideoTrack(
     );
     cleanups.push(canvasVideo.close);
     drawingStops.push(canvasVideo.stopDrawing);
-    track = canvasVideo.track;
   }
-  if (!track) {
+  if (!canvasVideo) {
     throw new RecorderError("unavailable");
   }
-  return track;
+  return { track: canvasVideo.track, preview: canvasVideo.preview };
 }
 
 function resolveAudioTrack(
@@ -288,21 +316,24 @@ export async function startVideoRecording(
     cleanups.splice(0).forEach((cleanup) => cleanup());
     streams.splice(0).forEach(stopStream);
   };
-  const live: LiveState = { startedAt: 0 };
+  const live: LiveState = { startedAt: 0, patch: {} };
   let finished = false;
+  let previewCanvas: HTMLCanvasElement;
   let recorder: MediaRecorder;
   const mimeType = pickVideoMimeType();
   const chunks: Blob[] = [];
 
   try {
     const sources = await openSources(settings, streams);
-    const videoTrack = await resolveVideoTrack(
+    const video = await resolveVideoTrack(
       sources,
       settings,
       cleanups,
       drawingStops,
       live,
     );
+    const videoTrack = video.track;
+    previewCanvas = video.preview;
     const audioTrack = resolveAudioTrack(sources, cleanups);
     const output = new MediaStream(
       audioTrack ? [videoTrack, audioTrack] : [videoTrack],
@@ -336,6 +367,10 @@ export async function startVideoRecording(
   recorder.start(TIMESLICE_MS);
 
   return {
+    previewCanvas,
+    update: (patch) => {
+      live.patch = { ...live.patch, ...patch };
+    },
     stop: () =>
       new Promise<RecordingResult>((resolve, reject) => {
         finished = true;

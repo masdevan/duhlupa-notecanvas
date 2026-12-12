@@ -25,6 +25,8 @@ function renderPanel(
     error: null as string | null,
     supported: true,
     screenSupported: true,
+    previewCanvas: null as HTMLCanvasElement | null,
+    onLiveChange: vi.fn(),
     onSettingsChange: vi.fn(),
     onStart: vi.fn(),
     onStop: vi.fn(),
@@ -102,6 +104,34 @@ describe("CapturePanel", () => {
     expect(props.onStop).toHaveBeenCalledTimes(1);
     expect(screen.queryByLabelText("Cancel recording")).not.toBeInTheDocument();
   });
+
+  it("shows the live preview, stop and then the live controls while recording", () => {
+    const canvas = document.createElement("canvas");
+    const props = renderPanel({ status: "recording", previewCanvas: canvas });
+    const preview = screen.getByLabelText("Live preview");
+    const controls = screen.getByLabelText("Camera position");
+    const stop = screen.getByLabelText("Stop recording");
+    expect(preview).toContainElement(canvas);
+    expect(preview.compareDocumentPosition(stop) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(stop.compareDocumentPosition(controls) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fireEvent.change(controls, { target: { value: "top-left" } });
+    expect(props.onLiveChange).toHaveBeenCalledWith({ cameraPlacement: { x: 0, y: 0 } });
+  });
+
+  it("shows no live preview without a canvas", () => {
+    renderPanel({ status: "recording" });
+    expect(screen.queryByLabelText("Live preview")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Camera position")).toBeInTheDocument();
+  });
+
+  it.each(["idle", "starting", "saving"] as const)(
+    "shows no live preview or live controls while %s",
+    (status) => {
+      renderPanel({ status, previewCanvas: document.createElement("canvas") });
+      expect(screen.queryByLabelText("Live preview")).not.toBeInTheDocument();
+      expect(screen.queryByLabelText("Camera position")).not.toBeInTheDocument();
+    },
+  );
 
   it("shows an error", () => {
     renderPanel({ error: "Something failed" });

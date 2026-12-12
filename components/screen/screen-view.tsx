@@ -35,6 +35,7 @@ import {
   isVideoRecordingSupported,
   startVideoRecording,
   type ActiveVideoRecording,
+  type LiveOverlayPatch,
 } from "../../lib/video-recorder";
 import {
   addVideoClip,
@@ -67,6 +68,8 @@ export default function ScreenView() {
   const [pendingFolderId, setPendingFolderId] = useState<number | null>(null);
   const [status, setStatus] = useState<CaptureStatus>("idle");
   const [elapsedMs, setElapsedMs] = useState(0);
+  const [livePatch, setLivePatch] = useState<LiveOverlayPatch>({});
+  const [previewCanvas, setPreviewCanvas] = useState<HTMLCanvasElement | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [downloading, setDownloading] = useState(false);
   const [downloadError, setDownloadError] = useState<string | null>(null);
@@ -90,6 +93,8 @@ export default function ScreenView() {
     screenSupported || settings.source === "camera"
       ? settings
       : { ...settings, source: "camera" };
+  const panelSettings: CaptureSettings =
+    status === "recording" ? { ...activeSettings, ...livePatch } : activeSettings;
 
   useEffect(() => {
     initStorage().then(() => {
@@ -168,6 +173,8 @@ export default function ScreenView() {
         return;
       }
       activeRecordingRef.current = active;
+      setLivePatch({});
+      setPreviewCanvas(active.previewCanvas);
       setStatus("recording");
     } catch (failure) {
       const code = failure instanceof RecorderError ? failure.code : "unavailable";
@@ -176,12 +183,18 @@ export default function ScreenView() {
     }
   }
 
+  function changeLive(patch: LiveOverlayPatch) {
+    setLivePatch((current) => ({ ...current, ...patch }));
+    activeRecordingRef.current?.update(patch);
+  }
+
   async function stopRecord() {
     const active = activeRecordingRef.current;
     if (!active || !folder) {
       return;
     }
     activeRecordingRef.current = null;
+    setPreviewCanvas(null);
     setStatus("saving");
     try {
       const result = await active.stop();
@@ -321,12 +334,14 @@ export default function ScreenView() {
       <div className="editor-scroll flex min-h-0 flex-1 flex-col overflow-y-auto bg-card pb-16">
         {creating ? (
           <CapturePanel
-            settings={activeSettings}
+            settings={panelSettings}
             status={status}
             elapsedMs={elapsedMs}
             error={error}
             supported={supported}
             screenSupported={screenSupported}
+            previewCanvas={previewCanvas}
+            onLiveChange={changeLive}
             onSettingsChange={changeSettings}
             onStart={startRecord}
             onStop={stopRecord}

@@ -26,7 +26,7 @@ import {
   timerAlpha,
 } from "../../lib/timer-style";
 
-const STAGE_MAX_HEIGHT_VH = 60;
+export const STAGE_MAX_HEIGHT_VH = 60;
 
 function timerStyleFor(
   settings: CaptureSettings,

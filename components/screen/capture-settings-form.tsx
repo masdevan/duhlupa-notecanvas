@@ -3,6 +3,7 @@
 import IconMic from "../icons/mic";
 import IconScreen from "../icons/screen";
 import CameraField from "./camera-field";
+import { POSITION_OPTIONS } from "./capture-options";
 import FieldRow from "./field-row";
 import LogoField from "./logo-field";
 import SelectField, { type Option } from "./select-field";
@@ -15,7 +16,6 @@ import {
   type CaptureSource,
   type Countdown,
   type LogoSize,
-  type PositionPreset,
 } from "../../lib/capture-settings";
 
 type CaptureSettingsFormProps = {
@@ -41,13 +41,6 @@ const COUNTDOWN_OPTIONS: readonly Option<Countdown>[] = [
   { value: "10", label: "10 seconds" },
   { value: "15", label: "15 seconds" },
   { value: "30", label: "30 seconds" },
-];
-const POSITION_OPTIONS: readonly Option<PositionPreset | "custom">[] = [
-  { value: "top-left", label: "Top left" },
-  { value: "top-right", label: "Top right" },
-  { value: "bottom-left", label: "Bottom left" },
-  { value: "bottom-right", label: "Bottom right" },
-  { value: "custom", label: "Custom" },
 ];
 const SIZE_OPTIONS: readonly Option<CameraSize>[] = [
   { value: "small", label: "Small" },
