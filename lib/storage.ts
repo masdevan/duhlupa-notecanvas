@@ -1,4 +1,11 @@
 import {
+  clearCaptureSettings,
+  loadCaptureSettings,
+  normalizeCaptureSettings,
+  saveCaptureSettings,
+  type CaptureSettings,
+} from "./capture-settings";
+import {
   clearCustomColors,
   isHexColor,
   loadCustomColors,
@@ -12,6 +19,7 @@ import {
 } from "./audio-encoding";
 import { createDrawingState } from "./drawing-tabs";
 import { createRecordingsState, isValidRecordingsState } from "./recordings";
+import { createVideosState, isValidVideosState } from "./videos";
 import type {
   AppState,
   DrawingShape,
@@ -22,9 +30,11 @@ import type {
   GalleryState,
   RecordingsState,
   StoredAudio,
+  StoredVideo,
   Tab,
   TablesState,
   TableTab,
+  VideosState,
 } from "./types";
 
 const SETTINGS_KEY = "duhlupa-settings";
@@ -38,6 +48,8 @@ const IMAGE_PREFIX = "image:";
 const DRAWING_KEY = "drawing";
 const RECORDINGS_KEY = "recordings";
 const AUDIO_PREFIX = "recording-audio:";
+const VIDEOS_KEY = "videos";
+const VIDEO_PREFIX = "video-data:";
 const DRAWING_KINDS = [
   "pen",
   "line",
@@ -65,6 +77,7 @@ let galleryCache: GalleryManifest | null = null;
 let wrapCache: boolean | null = null;
 let drawingCache: DrawingState | null = null;
 let recordingsCache: RecordingsState | null = null;
+let videosCache: VideosState | null = null;
 let writeQueue: Promise<void> = Promise.resolve();
 let dbPromise: Promise<IDBDatabase> | null = null;
 
@@ -434,8 +447,8 @@ export async function loadRecordingAudio(
   return isValidStoredAudio(value) ? value : null;
 }
 
-export function removeRecordingAudio(ids: number[]): Promise<void> {
-  if (ids.length === 0) {
+function removeKeys(keys: string[]): Promise<void> {
+  if (keys.length === 0) {
     return Promise.resolve();
   }
   return enqueueWrite(async () => {
@@ -443,13 +456,17 @@ export function removeRecordingAudio(ids: number[]): Promise<void> {
     await new Promise<void>((resolve, reject) => {
       const tx = db.transaction(STORE, "readwrite");
       const store = tx.objectStore(STORE);
-      for (const id of ids) {
-        store.delete(audioKey(id));
+      for (const key of keys) {
+        store.delete(key);
       }
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error);
     });
   });
+}
+
+export function removeRecordingAudio(ids: number[]): Promise<void> {
+  return removeKeys(ids.map(audioKey));
 }
 
 export type BackupAudio = {
@@ -512,6 +529,109 @@ async function restoreRecordings(backup: RecordingsBackup): Promise<void> {
     });
   }
   await saveRecordingsState(backup.state);
+}
+
+function videoKey(id: number) {
+  return `${VIDEO_PREFIX}${id}`;
+}
+
+function isValidStoredVideo(value: unknown): value is StoredVideo {
+  if (!value || typeof value !== "object") {
+    return false;
+  }
+  const video = value as Record<string, unknown>;
+  return (
+    typeof video.id === "number" &&
+    typeof video.mimeType === "string" &&
+    isArrayBuffer(video.data)
+  );
+}
+
+export function defaultVideosState(): VideosState {
+  return createVideosState();
+}
+
+export function initialVideosState(): VideosState {
+  return videosCache ?? defaultVideosState();
+}
+
+export function saveVideosState(next: VideosState): Promise<void> {
+  videosCache = next;
+  return enqueueWrite(() => idbPut(VIDEOS_KEY, next));
+}
+
+export function saveVideoData(video: StoredVideo): Promise<void> {
+  return enqueueWrite(() => idbPut(videoKey(video.id), video));
+}
+
+export async function loadVideoData(id: number): Promise<StoredVideo | null> {
+  await writeQueue;
+  const value = await idbGet(videoKey(id));
+  return isValidStoredVideo(value) ? value : null;
+}
+
+export function removeVideoData(ids: number[]): Promise<void> {
+  return removeKeys(ids.map(videoKey));
+}
+
+export type BackupVideo = {
+  id: number;
+  mimeType: string;
+  data: string;
+};
+
+export type VideosBackup = {
+  state: VideosState;
+  video: BackupVideo[];
+};
+
+function isValidVideosBackup(value: unknown): value is VideosBackup {
+  if (!value || typeof value !== "object") {
+    return false;
+  }
+  const backup = value as Record<string, unknown>;
+  return (
+    isValidVideosState(backup.state) &&
+    Array.isArray(backup.video) &&
+    backup.video.every((entry) => {
+      if (!entry || typeof entry !== "object") {
+        return false;
+      }
+      const video = entry as Record<string, unknown>;
+      return (
+        typeof video.id === "number" &&
+        typeof video.mimeType === "string" &&
+        typeof video.data === "string"
+      );
+    })
+  );
+}
+
+async function buildVideosBackup(): Promise<VideosBackup> {
+  const state = initialVideosState();
+  const stored = await Promise.all(
+    state.clips.map((clip) => loadVideoData(clip.id)),
+  );
+  const video = stored
+    .filter((entry): entry is StoredVideo => entry !== null)
+    .map((entry) => ({
+      id: entry.id,
+      mimeType: entry.mimeType,
+      data: arrayBufferToBase64(entry.data),
+    }));
+  return { state, video };
+}
+
+async function restoreVideos(backup: VideosBackup): Promise<void> {
+  await removeVideoData(initialVideosState().clips.map((clip) => clip.id));
+  for (const entry of backup.video) {
+    await saveVideoData({
+      id: entry.id,
+      mimeType: entry.mimeType,
+      data: base64ToArrayBuffer(entry.data),
+    });
+  }
+  await saveVideosState(backup.state);
 }
 
 export function defaultDrawingState(): DrawingState {
@@ -669,6 +789,8 @@ export type BackupData = {
   drawing?: DrawingState;
   drawColors?: string[];
   recordings?: RecordingsBackup;
+  videos?: VideosBackup;
+  captureSettings?: CaptureSettings;
 };
 
 export async function buildBackup(): Promise<BackupData> {
@@ -683,6 +805,8 @@ export async function buildBackup(): Promise<BackupData> {
     drawing: initialDrawingState(),
     drawColors: loadCustomColors(),
     recordings: await buildRecordingsBackup(),
+    videos: await buildVideosBackup(),
+    captureSettings: loadCaptureSettings(),
   };
 }
 
@@ -704,7 +828,11 @@ export function isValidBackup(value: unknown): boolean {
       (Array.isArray(backup.drawColors) &&
         backup.drawColors.every(isHexColor))) &&
     (backup.recordings === undefined ||
-      isValidRecordingsBackup(backup.recordings))
+      isValidRecordingsBackup(backup.recordings)) &&
+    (backup.videos === undefined || isValidVideosBackup(backup.videos)) &&
+    (backup.captureSettings === undefined ||
+      (typeof backup.captureSettings === "object" &&
+        backup.captureSettings !== null))
   );
 }
 
@@ -735,24 +863,33 @@ export async function importBackup(value: unknown): Promise<AppState | null> {
   if (isValidRecordingsBackup(backup.recordings)) {
     await restoreRecordings(backup.recordings);
   }
+  if (isValidVideosBackup(backup.videos)) {
+    await restoreVideos(backup.videos);
+  }
+  if (backup.captureSettings) {
+    saveCaptureSettings(normalizeCaptureSettings(backup.captureSettings));
+  }
   return backup.app;
 }
 
 export async function initStorage() {
   await writeQueue;
-  const [tabs, tables, wrap, images, drawing, recordings] = await Promise.all([
-    idbGet(TABS_KEY),
-    idbGet(TABLES_KEY),
-    idbGet(WRAP_KEY),
-    idbGet(IMAGES_KEY),
-    idbGet(DRAWING_KEY),
-    idbGet(RECORDINGS_KEY),
-  ]);
+  const [tabs, tables, wrap, images, drawing, recordings, videos] =
+    await Promise.all([
+      idbGet(TABS_KEY),
+      idbGet(TABLES_KEY),
+      idbGet(WRAP_KEY),
+      idbGet(IMAGES_KEY),
+      idbGet(DRAWING_KEY),
+      idbGet(RECORDINGS_KEY),
+      idbGet(VIDEOS_KEY),
+    ]);
   tabsCache = isValidTabsData(tabs) ? tabs : null;
   tablesCache = normalizeTablesState(tables);
   wrapCache = typeof wrap === "boolean" ? wrap : null;
   drawingCache = isValidDrawingState(drawing) ? drawing : null;
   recordingsCache = isValidRecordingsState(recordings) ? recordings : null;
+  videosCache = isValidVideosState(videos) ? videos : null;
   if (isValidManifest(images)) {
     galleryCache = images;
     return;
@@ -776,10 +913,12 @@ export async function clearAllData() {
   wrapCache = null;
   drawingCache = null;
   recordingsCache = null;
+  videosCache = null;
   try {
     localStorage.removeItem(SETTINGS_KEY);
   } catch {}
   clearCustomColors();
+  clearCaptureSettings();
   await enqueueWrite(idbClear);
 }
 

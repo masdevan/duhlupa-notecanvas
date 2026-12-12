@@ -126,3 +126,23 @@ export type StoredAudio = {
   mimeType: string;
   data: ArrayBuffer;
 };
+
+export type VideoClip = {
+  id: number;
+  name: string;
+  createdAt: number;
+  durationMs: number;
+  mimeType: string;
+  size: number;
+};
+
+export type VideosState = {
+  clips: VideoClip[];
+  counter: number;
+};
+
+export type StoredVideo = {
+  id: number;
+  mimeType: string;
+  data: ArrayBuffer;
+};

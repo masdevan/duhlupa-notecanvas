@@ -7,6 +7,7 @@ import IconDraw from "./icons/draw";
 import IconExclamationCircle from "./icons/exclamation-circle";
 import IconImage from "./icons/image";
 import IconMic from "./icons/mic";
+import IconScreen from "./icons/screen";
 import IconTable from "./icons/table";
 import IconWrite from "./icons/write";
 
@@ -16,6 +17,7 @@ const VIEWS = [
   { href: "/gallery", label: "Gallery", icon: IconImage },
   { href: "/draw", label: "Draw", icon: IconDraw },
   { href: "/record", label: "Record", icon: IconMic },
+  { href: "/screen", label: "Screen", icon: IconScreen },
   { href: "/landing", label: "Landing", icon: IconExclamationCircle },
 ] as const;
 

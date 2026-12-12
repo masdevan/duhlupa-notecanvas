@@ -9,6 +9,7 @@ import {
   defaultGalleryManifest,
   defaultState,
   defaultTablesState,
+  defaultVideosState,
   importBackup,
   initStorage,
   initialDrawingState,
@@ -16,25 +17,41 @@ import {
   initialGalleryManifest,
   initialState,
   initialTablesState,
+  initialVideosState,
   isValidBackup,
   isValidState,
   loadGalleryImages,
   loadRecordingAudio,
+  loadVideoData,
   loadWrapPreference,
   removeGalleryImages,
   removeRecordingAudio,
+  removeVideoData,
   saveDrawingState,
   saveGalleryImages,
   saveRecordingAudio,
   saveRecordingsState,
   saveState,
   saveTablesState,
+  saveVideoData,
+  saveVideosState,
   saveWrapPreference,
 } from "../../lib/storage";
 import { arrayBufferToBase64 } from "../../lib/audio-encoding";
+import { loadCaptureSettings, saveCaptureSettings } from "../../lib/capture-settings";
 import { loadCustomColors, saveCustomColors } from "../../lib/draw-colors";
 import { addFolder, addRecording, createRecordingsState } from "../../lib/recordings";
+import { addVideoClip, createVideosState } from "../../lib/videos";
 import type { AppState, DrawingState } from "../../lib/types";
+
+function sampleVideos() {
+  return addVideoClip(createVideosState(), {
+    durationMs: 3000,
+    mimeType: "video/webm",
+    size: 1,
+    createdAt: 1,
+  });
+}
 
 function sampleDrawingState(kind: "pen" | "rectangle"): DrawingState {
   return {
@@ -633,6 +650,178 @@ describe("backup", () => {
         recordings: { state: createRecordingsState(), audio: [] },
       }),
     ).toBe(true);
+  });
+
+  it("starts with no videos", () => {
+    expect(initialVideosState()).toEqual(defaultVideosState());
+    expect(initialVideosState().clips).toEqual([]);
+  });
+
+  it("persists the videos and reloads them", async () => {
+    const state = sampleVideos();
+    await saveVideosState(state);
+    await initStorage();
+    expect(initialVideosState()).toEqual(state);
+  });
+
+  it("ignores a corrupt stored videos state", async () => {
+    await putRaw("videos", { clips: [{ id: "x" }] });
+    await initStorage();
+    expect(initialVideosState()).toEqual(defaultVideosState());
+  });
+
+  it("saves and loads the data of a video", async () => {
+    await saveVideoData({ id: 1, mimeType: "video/webm", data: bytes(4, 5, 6) });
+    const video = await loadVideoData(1);
+    expect(video?.mimeType).toBe("video/webm");
+    expect(Array.from(new Uint8Array(video!.data))).toEqual([4, 5, 6]);
+  });
+
+  it("keeps video data apart from recording audio", async () => {
+    await saveVideoData({ id: 1, mimeType: "video/webm", data: bytes(1) });
+    await saveRecordingAudio({ id: 1, mimeType: "audio/webm", data: bytes(2, 2) });
+    expect((await loadVideoData(1))?.data.byteLength).toBe(1);
+    expect((await loadRecordingAudio(1))?.data.byteLength).toBe(2);
+  });
+
+  it("loads nothing for a video that has no data", async () => {
+    expect(await loadVideoData(404)).toBeNull();
+  });
+
+  it("ignores stored video data that is malformed", async () => {
+    await putRaw("video-data:7", { id: 7, mimeType: "video/webm", data: "text" });
+    expect(await loadVideoData(7)).toBeNull();
+  });
+
+  it("removes the data of the given videos only", async () => {
+    await saveVideoData({ id: 1, mimeType: "video/webm", data: bytes(1) });
+    await saveVideoData({ id: 2, mimeType: "video/webm", data: bytes(2) });
+    await removeVideoData([1]);
+    expect(await loadVideoData(1)).toBeNull();
+    expect(await loadVideoData(2)).not.toBeNull();
+  });
+
+  it("removes nothing when no video ids are given", async () => {
+    await saveVideoData({ id: 1, mimeType: "video/webm", data: bytes(1) });
+    await removeVideoData([]);
+    expect(await loadVideoData(1)).not.toBeNull();
+  });
+
+  it("clears the videos, their data and capture settings with all other data", async () => {
+    await saveVideosState(sampleVideos());
+    await saveVideoData({ id: 1, mimeType: "video/webm", data: bytes(1) });
+    saveCaptureSettings({ ...loadCaptureSettings(), source: "camera" });
+    await clearAllData();
+    expect(initialVideosState()).toEqual(defaultVideosState());
+    expect(await loadVideoData(1)).toBeNull();
+    expect(loadCaptureSettings().source).toBe("screen");
+    await initStorage();
+    expect(initialVideosState()).toEqual(defaultVideosState());
+  });
+
+  it("includes the videos and their data in a backup", async () => {
+    await saveVideosState(sampleVideos());
+    await saveVideoData({ id: 1, mimeType: "video/webm", data: bytes(1, 2, 3) });
+    const backup = await buildBackup();
+    expect(backup.videos?.state).toEqual(sampleVideos());
+    expect(backup.videos?.video).toEqual([
+      { id: 1, mimeType: "video/webm", data: arrayBufferToBase64(bytes(1, 2, 3)) },
+    ]);
+  });
+
+  it("leaves out videos whose data is missing from the backup data", async () => {
+    await saveVideosState(sampleVideos());
+    const backup = await buildBackup();
+    expect(backup.videos?.state.clips).toHaveLength(1);
+    expect(backup.videos?.video).toEqual([]);
+  });
+
+  it("restores the videos and their data from a backup", async () => {
+    await saveVideosState(sampleVideos());
+    await saveVideoData({ id: 1, mimeType: "video/webm", data: bytes(1, 2, 3) });
+    const backup = await buildBackup();
+    await clearAllData();
+    await importBackup(backup);
+    await initStorage();
+    expect(initialVideosState()).toEqual(sampleVideos());
+    const video = await loadVideoData(1);
+    expect(Array.from(new Uint8Array(video!.data))).toEqual([1, 2, 3]);
+  });
+
+  it("removes the video data that the backup replaces", async () => {
+    await saveVideosState(sampleVideos());
+    await saveVideoData({ id: 1, mimeType: "video/webm", data: bytes(9) });
+    await importBackup({
+      app: defaultState(),
+      tables: defaultTablesState(),
+      wrap: false,
+      videos: { state: createVideosState(), video: [] },
+    });
+    expect(initialVideosState().clips).toEqual([]);
+    expect(await loadVideoData(1)).toBeNull();
+  });
+
+  it("keeps the current videos when a backup has no videos key", async () => {
+    await saveVideosState(sampleVideos());
+    await saveVideoData({ id: 1, mimeType: "video/webm", data: bytes(1) });
+    await importBackup({ app: defaultState(), tables: defaultTablesState(), wrap: false });
+    await initStorage();
+    expect(initialVideosState()).toEqual(sampleVideos());
+    expect(await loadVideoData(1)).not.toBeNull();
+  });
+
+  it("rejects backups with malformed videos", () => {
+    const base = { app: defaultState(), tables: defaultTablesState(), wrap: false };
+    expect(isValidBackup({ ...base, videos: "x" })).toBe(false);
+    expect(isValidBackup({ ...base, videos: { state: {}, video: [] } })).toBe(false);
+    expect(
+      isValidBackup({ ...base, videos: { state: createVideosState(), video: "x" } }),
+    ).toBe(false);
+    expect(
+      isValidBackup({
+        ...base,
+        videos: { state: createVideosState(), video: [{ id: 1, mimeType: "a" }] },
+      }),
+    ).toBe(false);
+    expect(
+      isValidBackup({ ...base, videos: { state: createVideosState(), video: [null] } }),
+    ).toBe(false);
+    expect(
+      isValidBackup({ ...base, videos: { state: createVideosState(), video: [] } }),
+    ).toBe(true);
+  });
+
+  it("includes the capture settings in a backup and restores them", async () => {
+    saveCaptureSettings({ ...loadCaptureSettings(), source: "camera", microphone: false });
+    const backup = await buildBackup();
+    expect(backup.captureSettings).toMatchObject({ source: "camera", microphone: false });
+    await clearAllData();
+    expect(loadCaptureSettings().source).toBe("screen");
+    await importBackup(backup);
+    expect(loadCaptureSettings()).toMatchObject({ source: "camera", microphone: false });
+  });
+
+  it("normalizes capture settings from a backup", async () => {
+    await importBackup({
+      app: defaultState(),
+      tables: defaultTablesState(),
+      wrap: false,
+      captureSettings: { source: "tablet", microphone: false },
+    });
+    expect(loadCaptureSettings()).toMatchObject({ source: "screen", microphone: false });
+  });
+
+  it("keeps the current capture settings when a backup has none", async () => {
+    saveCaptureSettings({ ...loadCaptureSettings(), source: "camera" });
+    await importBackup({ app: defaultState(), tables: defaultTablesState(), wrap: false });
+    expect(loadCaptureSettings().source).toBe("camera");
+  });
+
+  it("rejects backups with malformed capture settings", () => {
+    const base = { app: defaultState(), tables: defaultTablesState(), wrap: false };
+    expect(isValidBackup({ ...base, captureSettings: "x" })).toBe(false);
+    expect(isValidBackup({ ...base, captureSettings: null })).toBe(false);
+    expect(isValidBackup({ ...base, captureSettings: {} })).toBe(true);
   });
 
   it("rejects backups with a malformed drawing key", () => {

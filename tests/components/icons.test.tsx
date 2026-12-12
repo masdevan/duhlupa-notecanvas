@@ -17,7 +17,9 @@ import IconHand from "../../components/icons/hand";
 import IconImage from "../../components/icons/image";
 import IconKeyboard from "../../components/icons/keyboard";
 import IconLine from "../../components/icons/line";
+import IconCamera from "../../components/icons/camera";
 import IconMic from "../../components/icons/mic";
+import IconScreen from "../../components/icons/screen";
 import IconMore from "../../components/icons/more";
 import IconPause from "../../components/icons/pause";
 import IconPlay from "../../components/icons/play";
@@ -54,6 +56,8 @@ const icons = [
   ["keyboard", IconKeyboard],
   ["line", IconLine],
   ["mic", IconMic],
+  ["camera", IconCamera],
+  ["screen", IconScreen],
   ["more", IconMore],
   ["pause", IconPause],
   ["play", IconPlay],
