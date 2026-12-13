@@ -48,7 +48,7 @@ import { arrayBufferToBase64 } from "../../lib/audio-encoding";
 import { loadCaptureSettings, saveCaptureSettings } from "../../lib/capture-settings";
 import { loadCustomColors, saveCustomColors } from "../../lib/draw-colors";
 import { addFolder, addRecording, createRecordingsState } from "../../lib/recordings";
-import { addBoard, addCard, createKanbanState } from "../../lib/kanban";
+import { addBoard, addCard, createKanbanState, setColumnColor, updateCard } from "../../lib/kanban";
 import { addVideoClip, addVideoFolder, createVideosState } from "../../lib/videos";
 import type { AppState, DrawingState, VideosState } from "../../lib/types";
 
@@ -1141,6 +1141,47 @@ describe("kanban storage", () => {
     await importBackup(base());
     await initStorage();
     expect(initialKanbanState()).toEqual(sampleKanban());
+  });
+
+  it("imports a backup made before cards and lists had colors", async () => {
+    const current = sampleKanban();
+    const legacy = {
+      ...current,
+      boards: current.boards.map((board) => ({
+        ...board,
+        columns: board.columns.map((column) => {
+          const legacyColumn: Record<string, unknown> = {
+            ...column,
+            cards: column.cards.map((card) => {
+              const legacyCard: Record<string, unknown> = { ...card, labels: ["green"] };
+              delete legacyCard.color;
+              return legacyCard;
+            }),
+          };
+          delete legacyColumn.color;
+          return legacyColumn;
+        }),
+      })),
+    };
+    expect(isValidBackup({ ...base(), kanban: legacy })).toBe(true);
+    await importBackup({ ...base(), kanban: legacy });
+    await initStorage();
+    const restored = initialKanbanState();
+    expect(restored.boards[0].columns.map((column) => column.color)).toEqual([null, null, null]);
+    expect(restored.boards[0].columns[0].cards[0].color).toBe("#3a8a5f");
+    expect(restored.boards[0].columns[0].cards[0]).not.toHaveProperty("labels");
+  });
+
+  it("keeps colors of cards and lists through an export and import", async () => {
+    let state = setColumnColor(sampleKanban(), 1, 2, "#3b77a8");
+    state = updateCard(state, 1, 1, { color: "#123456" });
+    await saveKanbanState(state);
+    const backup = await buildBackup();
+    await clearAllData();
+    await initStorage();
+    await importBackup(JSON.parse(JSON.stringify(backup)));
+    await initStorage();
+    expect(initialKanbanState()).toEqual(state);
   });
 
   it("rejects backups with malformed boards", () => {

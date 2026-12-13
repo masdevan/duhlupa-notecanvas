@@ -42,7 +42,7 @@ import type { KanbanState } from "../../lib/types";
 type NameDialog = "new-board" | "rename-board" | null;
 
 type PendingDelete =
-  | { kind: "board" }
+  | { kind: "board"; boardId: number }
   | { kind: "column"; columnId: number }
   | { kind: "clear"; columnId: number }
   | { kind: "card"; cardId: number };
@@ -140,13 +140,21 @@ export default function KanbanView() {
   }
 
   function confirmDelete() {
-    if (!board || !pending) {
+    if (!pending) {
       return;
     }
     if (pending.kind === "board") {
-      commit(removeBoard(state, board.id));
-      setBoardId(null);
-    } else if (pending.kind === "column") {
+      commit(removeBoard(state, pending.boardId));
+      if (boardId === pending.boardId) {
+        setBoardId(null);
+      }
+      setPending(null);
+      return;
+    }
+    if (!board) {
+      return;
+    }
+    if (pending.kind === "column") {
       commit(removeColumn(state, board.id, pending.columnId));
     } else if (pending.kind === "clear") {
       commit(clearColumn(state, board.id, pending.columnId));
@@ -158,11 +166,15 @@ export default function KanbanView() {
   }
 
   function describePending(): string {
-    if (!pending || !board) {
+    if (!pending) {
       return "";
     }
     if (pending.kind === "board") {
-      return `Delete board "${board.name}" and everything in it?`;
+      const target = findBoard(state, pending.boardId);
+      return `Delete board "${target?.name}" and everything in it?`;
+    }
+    if (!board) {
+      return "";
     }
     if (pending.kind === "card") {
       return "Delete this card?";
@@ -180,7 +192,7 @@ export default function KanbanView() {
         onBack={() => setBoardId(null)}
         onNewBoard={() => setNameDialog("new-board")}
         onRenameBoard={() => setNameDialog("rename-board")}
-        onDeleteBoard={() => setPending({ kind: "board" })}
+        onDeleteBoard={() => board && setPending({ kind: "board", boardId: board.id })}
       />
       {board ? (
         <BoardView
@@ -215,6 +227,7 @@ export default function KanbanView() {
           boards={state.boards}
           onOpen={openBoard}
           onCreate={() => setNameDialog("new-board")}
+          onDelete={(id) => setPending({ kind: "board", boardId: id })}
         />
       )}
       {board && card && cardColumn && (

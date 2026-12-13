@@ -92,6 +92,19 @@ describe("KanbanView", () => {
     await waitFor(async () => expect((await stored()).boards).toEqual([]));
   });
 
+  it("deletes a board straight from the boards page after confirming", async () => {
+    await seed();
+    await renderView();
+    fireEvent.click(await screen.findByLabelText("Delete board Work"));
+    expect(screen.getByText(/Delete board "Work"/)).toBeInTheDocument();
+    fireEvent.click(screen.getByText("Cancel"));
+    expect(screen.getByLabelText("Open board Work")).toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText("Delete board Work"));
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    expect(await screen.findByText("No boards yet")).toBeInTheDocument();
+    await waitFor(async () => expect((await stored()).boards).toEqual([]));
+  });
+
   it("adds a list and a card", async () => {
     await openSeededBoard();
     fireEvent.click(screen.getByText("Add list"));

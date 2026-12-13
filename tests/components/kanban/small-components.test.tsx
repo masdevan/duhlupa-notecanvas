@@ -87,9 +87,21 @@ describe("KanbanHeader", () => {
 });
 
 describe("BoardList", () => {
+  it("has a delete button for every board that does not open it", () => {
+    let state = addBoard(createKanbanState(), "Work", 1);
+    state = addBoard(state, "Home", 2);
+    const onOpen = vi.fn();
+    const onDelete = vi.fn();
+    render(<BoardList boards={state.boards} onOpen={onOpen} onCreate={vi.fn()} onDelete={onDelete} />);
+    fireEvent.click(screen.getByLabelText("Delete board Home"));
+    expect(onDelete).toHaveBeenCalledWith(2);
+    expect(onOpen).not.toHaveBeenCalled();
+    expect(screen.getByLabelText("Delete board Work")).toBeInTheDocument();
+  });
+
   it("shows an empty state with a way to create a board", () => {
     const onCreate = vi.fn();
-    render(<BoardList boards={[]} onOpen={vi.fn()} onCreate={onCreate} />);
+    render(<BoardList boards={[]} onOpen={vi.fn()} onCreate={onCreate} onDelete={vi.fn()} />);
     expect(screen.getByText("No boards yet")).toBeInTheDocument();
     fireEvent.click(screen.getByText("New board"));
     expect(onCreate).toHaveBeenCalledTimes(1);
@@ -101,7 +113,9 @@ describe("BoardList", () => {
     state = addCard(state, 1, 2, "B", 1);
     state = addBoard(state, "Home", 2);
     const onOpen = vi.fn();
-    render(<BoardList boards={state.boards} onOpen={onOpen} onCreate={vi.fn()} />);
+    render(
+      <BoardList boards={state.boards} onOpen={onOpen} onCreate={vi.fn()} onDelete={vi.fn()} />,
+    );
     expect(screen.getByText("3 lists · 2 cards")).toBeInTheDocument();
     expect(screen.getByText("3 lists · 0 cards")).toBeInTheDocument();
     fireEvent.click(screen.getByLabelText("Open board Home"));

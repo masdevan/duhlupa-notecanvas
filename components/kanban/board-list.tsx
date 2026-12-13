@@ -3,6 +3,8 @@
 import IconFolder from "../icons/folder";
 import IconKanban from "../icons/kanban";
 import IconPlus from "../icons/plus";
+import IconTrash from "../icons/trash";
+import { ICON_BUTTON_CLASS } from "../control-classes";
 import { countBoardCards } from "../../lib/kanban";
 import type { KanbanBoard } from "../../lib/types";
 
@@ -10,13 +12,14 @@ type BoardListProps = {
   boards: KanbanBoard[];
   onOpen: (boardId: number) => void;
   onCreate: () => void;
+  onDelete: (boardId: number) => void;
 };
 
 function describeCount(count: number, noun: string): string {
   return count === 1 ? `1 ${noun}` : `${count} ${noun}s`;
 }
 
-export default function BoardList({ boards, onOpen, onCreate }: BoardListProps) {
+export default function BoardList({ boards, onOpen, onCreate, onDelete }: BoardListProps) {
   if (boards.length === 0) {
     return (
       <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 bg-card px-6 text-center">
@@ -59,6 +62,14 @@ export default function BoardList({ boards, onOpen, onCreate }: BoardListProps) 
                   {describeCount(countBoardCards(board), "card")}
                 </span>
               </span>
+            </button>
+            <button
+              type="button"
+              aria-label={`Delete board ${board.name}`}
+              onClick={() => onDelete(board.id)}
+              className={`${ICON_BUTTON_CLASS} mr-1 text-foreground/40 hover:bg-red-500/10 hover:text-red-400`}
+            >
+              <IconTrash size={16} />
             </button>
           </li>
         ))}
