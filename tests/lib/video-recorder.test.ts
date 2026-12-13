@@ -624,7 +624,7 @@ describe("video recorder", () => {
     expect(FakeMediaRecorder.instances[0].stream.tracks[0]).toBe(compositeTrack);
     const input = vi.mocked(drawComposite).mock.calls[0][1];
     expect(input.camera).toBeNull();
-    expect(input.screen.element).toBeDefined();
+    expect(input.screen?.element).toBeDefined();
   });
 
   it("starts recording only after the countdown finishes", async () => {

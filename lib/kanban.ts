@@ -636,7 +636,7 @@ function migrateLegacyState(value: unknown): unknown {
             ...board,
             columns: board.columns.map((column) =>
               column && typeof column === "object" && Array.isArray(column.cards)
-                ? { color: null, ...column, cards: column.cards.map(migrateLegacyCard) }
+                ? { ...column, color: column.color ?? null, cards: column.cards.map(migrateLegacyCard) }
                 : column,
             ),
           }
