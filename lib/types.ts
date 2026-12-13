@@ -170,3 +170,40 @@ export type StoredVideo = {
   mimeType: string;
   data: ArrayBuffer;
 };
+
+export type KanbanChecklistItem = {
+  id: number;
+  text: string;
+  done: boolean;
+};
+
+export type KanbanCard = {
+  id: number;
+  title: string;
+  description: string;
+  color: string | null;
+  dueDate: string | null;
+  checklist: KanbanChecklistItem[];
+  createdAt: number;
+};
+
+export type KanbanColumn = {
+  id: number;
+  name: string;
+  color: string | null;
+  cards: KanbanCard[];
+};
+
+export type KanbanBoard = {
+  id: number;
+  name: string;
+  createdAt: number;
+  columns: KanbanColumn[];
+};
+
+export type KanbanState = {
+  boards: KanbanBoard[];
+  boardCounter: number;
+  columnCounter: number;
+  cardCounter: number;
+};

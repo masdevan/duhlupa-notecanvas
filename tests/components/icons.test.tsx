@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { render } from "@testing-library/react";
+import IconCalendar from "../../components/icons/calendar";
+import IconCheck from "../../components/icons/check";
 import IconChevronDown from "../../components/icons/chevron-down";
 import IconClose from "../../components/icons/close";
 import IconArrow from "../../components/icons/arrow";
@@ -15,6 +17,7 @@ import IconEraser from "../../components/icons/eraser";
 import IconExclamationCircle from "../../components/icons/exclamation-circle";
 import IconHand from "../../components/icons/hand";
 import IconImage from "../../components/icons/image";
+import IconKanban from "../../components/icons/kanban";
 import IconKeyboard from "../../components/icons/keyboard";
 import IconLine from "../../components/icons/line";
 import IconCamera from "../../components/icons/camera";
@@ -41,6 +44,8 @@ import IconWrite from "../../components/icons/write";
 const icons = [
   ["arrow", IconArrow],
   ["arrow-left", IconArrowLeft],
+  ["calendar", IconCalendar],
+  ["check", IconCheck],
   ["chevron-down", IconChevronDown],
   ["circle", IconCircle],
   ["close", IconClose],
@@ -54,6 +59,7 @@ const icons = [
   ["exclamation-circle", IconExclamationCircle],
   ["hand", IconHand],
   ["image", IconImage],
+  ["kanban", IconKanban],
   ["keyboard", IconKeyboard],
   ["line", IconLine],
   ["mic", IconMic],

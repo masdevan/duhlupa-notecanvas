@@ -21,6 +21,7 @@ describe("Sidebar", () => {
     expect(screen.getByLabelText("Draw")).toHaveAttribute("href", "/draw");
     expect(screen.getByLabelText("Record")).toHaveAttribute("href", "/record");
     expect(screen.getByLabelText("Screen")).toHaveAttribute("href", "/screen");
+    expect(screen.getByLabelText("Kanban")).toHaveAttribute("href", "/kanban");
     expect(screen.getAllByAltText("Duhlupa").length).toBeGreaterThan(0);
   });
 
@@ -33,6 +34,7 @@ describe("Sidebar", () => {
     expect(screen.getByText("Draw")).toBeInTheDocument();
     expect(screen.getByText("Record")).toBeInTheDocument();
     expect(screen.getByText("Screen")).toBeInTheDocument();
+    expect(screen.getByText("Kanban")).toBeInTheDocument();
   });
 
   it("closes the mobile menu when clicking outside", () => {

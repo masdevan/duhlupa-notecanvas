@@ -24,6 +24,7 @@ import {
   normalizeGalleryManifest,
   normalizeGalleryState,
 } from "./gallery";
+import { createKanbanState, normalizeKanbanState } from "./kanban";
 import { createVideosState, normalizeVideosState } from "./videos";
 import type {
   AppState,
@@ -33,6 +34,7 @@ import type {
   GalleryImage,
   GalleryManifest,
   GalleryState,
+  KanbanState,
   RecordingsState,
   StoredAudio,
   StoredVideo,
@@ -54,6 +56,7 @@ const DRAWING_KEY = "drawing";
 const RECORDINGS_KEY = "recordings";
 const AUDIO_PREFIX = "recording-audio:";
 const VIDEOS_KEY = "videos";
+const KANBAN_KEY = "kanban";
 const VIDEO_PREFIX = "video-data:";
 const DRAWING_KINDS = [
   "pen",
@@ -83,6 +86,7 @@ let wrapCache: boolean | null = null;
 let drawingCache: DrawingState | null = null;
 let recordingsCache: RecordingsState | null = null;
 let videosCache: VideosState | null = null;
+let kanbanCache: KanbanState | null = null;
 let writeQueue: Promise<void> = Promise.resolve();
 let dbPromise: Promise<IDBDatabase> | null = null;
 
@@ -753,6 +757,19 @@ export function loadWrapPreference(): boolean {
   return wrapCache ?? false;
 }
 
+export function defaultKanbanState(): KanbanState {
+  return createKanbanState();
+}
+
+export function initialKanbanState(): KanbanState {
+  return kanbanCache ?? defaultKanbanState();
+}
+
+export function saveKanbanState(next: KanbanState): Promise<void> {
+  kanbanCache = next;
+  return enqueueWrite(() => idbPut(KANBAN_KEY, next));
+}
+
 export function saveWrapPreference(enabled: boolean): Promise<void> {
   wrapCache = enabled;
   return enqueueWrite(() => idbPut(WRAP_KEY, enabled));
@@ -767,6 +784,7 @@ export type BackupData = {
   drawColors?: string[];
   recordings?: RecordingsBackup;
   videos?: VideosBackup;
+  kanban?: KanbanState;
   captureSettings?: CaptureSettings;
 };
 
@@ -785,6 +803,7 @@ export async function buildBackup(): Promise<BackupData> {
     drawColors: loadCustomColors(),
     recordings: await buildRecordingsBackup(),
     videos: await buildVideosBackup(),
+    kanban: initialKanbanState(),
     captureSettings: loadCaptureSettings(),
   };
 }
@@ -809,6 +828,7 @@ export function isValidBackup(value: unknown): boolean {
     (backup.recordings === undefined ||
       isValidRecordingsBackup(backup.recordings)) &&
     (backup.videos === undefined || isValidVideosBackup(backup.videos)) &&
+    (backup.kanban === undefined || normalizeKanbanState(backup.kanban) !== null) &&
     (backup.captureSettings === undefined ||
       (typeof backup.captureSettings === "object" &&
         backup.captureSettings !== null))
@@ -845,6 +865,10 @@ export async function importBackup(value: unknown): Promise<AppState | null> {
   if (isValidVideosBackup(backup.videos)) {
     await restoreVideos(backup.videos);
   }
+  const kanban = normalizeKanbanState(backup.kanban);
+  if (kanban) {
+    await saveKanbanState(kanban);
+  }
   if (backup.captureSettings) {
     saveCaptureSettings(normalizeCaptureSettings(backup.captureSettings));
   }
@@ -853,7 +877,7 @@ export async function importBackup(value: unknown): Promise<AppState | null> {
 
 export async function initStorage() {
   await writeQueue;
-  const [tabs, tables, wrap, images, drawing, recordings, videos] =
+  const [tabs, tables, wrap, images, drawing, recordings, videos, kanban] =
     await Promise.all([
       idbGet(TABS_KEY),
       idbGet(TABLES_KEY),
@@ -862,6 +886,7 @@ export async function initStorage() {
       idbGet(DRAWING_KEY),
       idbGet(RECORDINGS_KEY),
       idbGet(VIDEOS_KEY),
+      idbGet(KANBAN_KEY),
     ]);
   tabsCache = isValidTabsData(tabs) ? tabs : null;
   tablesCache = normalizeTablesState(tables);
@@ -869,6 +894,7 @@ export async function initStorage() {
   drawingCache = isValidDrawingState(drawing) ? drawing : null;
   recordingsCache = isValidRecordingsState(recordings) ? recordings : null;
   videosCache = normalizeVideosState(videos);
+  kanbanCache = normalizeKanbanState(kanban);
   const manifest = normalizeGalleryManifest(images);
   if (manifest) {
     galleryCache = manifest;
@@ -888,6 +914,7 @@ export async function clearAllData() {
   drawingCache = null;
   recordingsCache = null;
   videosCache = null;
+  kanbanCache = null;
   try {
     localStorage.removeItem(SETTINGS_KEY);
   } catch {}

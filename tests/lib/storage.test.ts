@@ -10,6 +10,7 @@ import {
   clearAllData,
   countGalleryImages,
   defaultDrawingState,
+  defaultKanbanState,
   defaultRecordingsState,
   defaultGalleryManifest,
   defaultState,
@@ -18,6 +19,7 @@ import {
   importBackup,
   initStorage,
   initialDrawingState,
+  initialKanbanState,
   initialRecordingsState,
   initialGalleryManifest,
   initialState,
@@ -33,6 +35,7 @@ import {
   removeVideoData,
   saveDrawingState,
   saveGallery,
+  saveKanbanState,
   saveRecordingAudio,
   saveRecordingsState,
   saveState,
@@ -45,6 +48,7 @@ import { arrayBufferToBase64 } from "../../lib/audio-encoding";
 import { loadCaptureSettings, saveCaptureSettings } from "../../lib/capture-settings";
 import { loadCustomColors, saveCustomColors } from "../../lib/draw-colors";
 import { addFolder, addRecording, createRecordingsState } from "../../lib/recordings";
+import { addBoard, addCard, createKanbanState } from "../../lib/kanban";
 import { addVideoClip, addVideoFolder, createVideosState } from "../../lib/videos";
 import type { AppState, DrawingState, VideosState } from "../../lib/types";
 
@@ -1077,5 +1081,71 @@ describe("backup", () => {
       images: { images: [{ id: "x", dataUrl: 1 }], counter: 1 },
     };
     expect(isValidBackup(bad)).toBe(false);
+  });
+});
+
+describe("kanban storage", () => {
+  beforeEach(async () => {
+    await clearAllData();
+    await initStorage();
+  });
+
+  function sampleKanban() {
+    const state = addBoard(createKanbanState(), "Work", 1);
+    return addCard(state, 1, state.boards[0].columns[0].id, "Write spec", 2);
+  }
+
+  const base = () => ({ app: defaultState(), tables: defaultTablesState(), wrap: false });
+
+  it("starts with no boards", () => {
+    expect(initialKanbanState()).toEqual(defaultKanbanState());
+    expect(initialKanbanState().boards).toEqual([]);
+  });
+
+  it("persists the boards and reloads them", async () => {
+    await saveKanbanState(sampleKanban());
+    expect(initialKanbanState()).toEqual(sampleKanban());
+    await initStorage();
+    expect(initialKanbanState()).toEqual(sampleKanban());
+  });
+
+  it("ignores a corrupt stored state", async () => {
+    await putRaw("kanban", { boards: [{ id: "x" }] });
+    await initStorage();
+    expect(initialKanbanState()).toEqual(defaultKanbanState());
+  });
+
+  it("clears the boards with all other data", async () => {
+    await saveKanbanState(sampleKanban());
+    await clearAllData();
+    expect(initialKanbanState()).toEqual(defaultKanbanState());
+    await initStorage();
+    expect(initialKanbanState()).toEqual(defaultKanbanState());
+  });
+
+  it("includes the boards in a backup", async () => {
+    await saveKanbanState(sampleKanban());
+    const backup = await buildBackup();
+    expect(backup.kanban).toEqual(sampleKanban());
+  });
+
+  it("restores the boards from a backup", async () => {
+    const backup = { ...base(), kanban: sampleKanban() };
+    await importBackup(backup);
+    await initStorage();
+    expect(initialKanbanState()).toEqual(sampleKanban());
+  });
+
+  it("keeps the current boards when a backup has no kanban key", async () => {
+    await saveKanbanState(sampleKanban());
+    await importBackup(base());
+    await initStorage();
+    expect(initialKanbanState()).toEqual(sampleKanban());
+  });
+
+  it("rejects backups with malformed boards", () => {
+    expect(isValidBackup({ ...base(), kanban: "x" })).toBe(false);
+    expect(isValidBackup({ ...base(), kanban: { boards: [{ id: 1 }] } })).toBe(false);
+    expect(isValidBackup({ ...base(), kanban: createKanbanState() })).toBe(true);
   });
 });
