@@ -124,7 +124,7 @@ describe("BoardList", () => {
 
   it("says 1 card in the singular", () => {
     const state = addCard(addBoard(createKanbanState(), "Solo", 1), 1, 1, "A", 1);
-    render(<BoardList boards={state.boards} onOpen={vi.fn()} onCreate={vi.fn()} />);
+    render(<BoardList boards={state.boards} onOpen={vi.fn()} onCreate={vi.fn()} onDelete={vi.fn()} />);
     expect(screen.getByText("3 lists · 1 card")).toBeInTheDocument();
   });
 });
