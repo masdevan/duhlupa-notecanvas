@@ -1,5 +1,13 @@
 "use client";
 
+import {
+  BUTTON_DANGER_CLASS,
+  BUTTON_OUTLINE_CLASS,
+  BUTTON_PRIMARY_CLASS,
+  MODAL_BACKDROP_CLASS,
+  MODAL_PANEL_CLASS,
+} from "./control-classes";
+
 type ConfirmDialogProps = {
   message: string;
   confirmLabel: string;
@@ -23,27 +31,23 @@ export default function ConfirmDialog({
         event.stopPropagation();
         onCancel();
       }}
-      className="modal-backdrop fixed inset-0 z-70 flex items-center justify-center bg-black/40 backdrop-blur-md"
+      className={`${MODAL_BACKDROP_CLASS} z-70`}
     >
       <div
         onClick={(event) => event.stopPropagation()}
-        className="modal-panel w-[calc(100%-2rem)] max-w-xs rounded-sm border border-edge bg-raised p-4 shadow-2xl sm:p-5"
+        className={`${MODAL_PANEL_CLASS} max-w-xs`}
       >
-        <p className="font-mono text-sm text-foreground sm:text-xs">{message}</p>
-        <div className="mt-5 flex gap-2">
+        <p className="font-mono text-xs text-foreground">{message}</p>
+        <div className="mt-4 flex gap-2">
           <button
             onClick={onCancel}
-            className="h-10 flex-1 cursor-pointer rounded-sm border border-edge font-mono text-sm text-foreground/50 transition-colors hover:border-accent hover:text-foreground sm:h-8 sm:text-xs"
+            className={`${BUTTON_OUTLINE_CLASS} flex-1`}
           >
             {cancelLabel}
           </button>
           <button
             onClick={onConfirm}
-            className={`h-10 flex-1 cursor-pointer rounded-sm font-mono text-sm transition-colors sm:h-8 sm:text-xs ${
-              danger
-                ? "bg-red-500/80 text-white hover:bg-red-500"
-                : "bg-accent text-base hover:brightness-110"
-            }`}
+            className={`${danger ? BUTTON_DANGER_CLASS : BUTTON_PRIMARY_CLASS} flex-1`}
           >
             {confirmLabel}
           </button>

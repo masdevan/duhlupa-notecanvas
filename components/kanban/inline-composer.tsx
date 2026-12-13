@@ -2,6 +2,12 @@
 
 import { useState } from "react";
 import IconClose from "../icons/close";
+import {
+  BUTTON_PRIMARY_CLASS,
+  FIELD_CLASS,
+  ICON_BUTTON_CLASS,
+  TEXTAREA_CLASS,
+} from "../control-classes";
 
 type InlineComposerProps = {
   placeholder: string;
@@ -10,9 +16,6 @@ type InlineComposerProps = {
   onSubmit: (value: string) => void;
   onCancel: () => void;
 };
-
-const FIELD_CLASS =
-  "w-full resize-none rounded-sm border border-edge bg-base px-2 py-1.5 font-mono text-base text-foreground caret-accent outline-none placeholder:text-foreground/30 focus:border-accent [@media(pointer:fine)]:text-xs";
 
 export default function InlineComposer({
   placeholder,
@@ -54,7 +57,7 @@ export default function InlineComposer({
           placeholder={placeholder}
           onChange={(event) => setValue(event.target.value)}
           onKeyDown={handleKeyDown}
-          className={FIELD_CLASS}
+          className={TEXTAREA_CLASS}
         />
       ) : (
         <input
@@ -64,14 +67,14 @@ export default function InlineComposer({
           placeholder={placeholder}
           onChange={(event) => setValue(event.target.value)}
           onKeyDown={handleKeyDown}
-          className={`${FIELD_CLASS} h-9 [@media(pointer:fine)]:h-8`}
+          className={FIELD_CLASS}
         />
       )}
       <div className="flex items-center gap-1.5">
         <button
           type="button"
           onClick={submit}
-          className="h-8 cursor-pointer rounded-sm bg-accent px-3 font-mono text-xs text-base transition-colors hover:brightness-110"
+          className={BUTTON_PRIMARY_CLASS}
         >
           {submitLabel}
         </button>
@@ -79,7 +82,7 @@ export default function InlineComposer({
           type="button"
           aria-label="Cancel"
           onClick={onCancel}
-          className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-sm text-foreground/50 transition-colors hover:bg-foreground/10 hover:text-foreground"
+          className={`${ICON_BUTTON_CLASS} text-foreground/50 hover:bg-foreground/10 hover:text-foreground`}
         >
           <IconClose size={14} />
         </button>

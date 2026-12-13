@@ -29,7 +29,7 @@ export default function SelectField<T extends string>({
         value={value}
         disabled={disabled}
         onChange={(event) => onChange(event.target.value as T)}
-        className="h-10 w-full cursor-pointer rounded-sm border border-foreground/15 bg-foreground/[0.05] px-2 font-mono text-xs text-foreground outline-none transition-colors [color-scheme:dark] hover:border-accent focus:border-accent disabled:cursor-default disabled:opacity-40 disabled:hover:border-foreground/15 [@media(pointer:fine)]:h-8"
+        className="h-8 w-full cursor-pointer rounded-sm border border-foreground/15 bg-foreground/[0.05] px-2 font-mono text-xs text-foreground outline-none transition-colors [color-scheme:dark] hover:border-accent focus:border-accent disabled:cursor-default disabled:opacity-40 disabled:hover:border-foreground/15"
       >
         {options.map((option) => (
           <option key={option.value} value={option.value}>

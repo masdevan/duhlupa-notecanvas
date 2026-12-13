@@ -25,7 +25,7 @@ export default function BoardList({ boards, onOpen, onCreate }: BoardListProps) 
         <button
           type="button"
           onClick={onCreate}
-          className="flex h-10 cursor-pointer items-center gap-1 rounded-sm border border-accent bg-accent px-4 font-mono text-xs text-base transition-colors hover:brightness-110 [@media(pointer:fine)]:h-8"
+          className="flex h-8 cursor-pointer items-center gap-1 rounded-sm border border-accent bg-accent px-4 font-mono text-xs text-base transition-colors hover:brightness-110"
         >
           <IconPlus size={12} />
           <span>New board</span>

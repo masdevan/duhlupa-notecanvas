@@ -10,6 +10,7 @@ import {
   toggleChecklistItem,
 } from "../../lib/kanban";
 import type { KanbanChecklistItem } from "../../lib/types";
+import { BUTTON_OUTLINE_CLASS, FIELD_CLASS } from "../control-classes";
 
 type ChecklistEditorProps = {
   checklist: KanbanChecklistItem[];
@@ -97,12 +98,12 @@ export default function ChecklistEditor({ checklist, onChange }: ChecklistEditor
               add();
             }
           }}
-          className="h-9 min-w-0 flex-1 rounded-sm border border-edge bg-base px-2 font-mono text-base text-foreground caret-accent outline-none placeholder:text-foreground/30 focus:border-accent [@media(pointer:fine)]:h-8 [@media(pointer:fine)]:text-xs"
+          className={`${FIELD_CLASS} min-w-0 flex-1`}
         />
         <button
           type="button"
           onClick={add}
-          className="h-9 cursor-pointer rounded-sm border border-edge px-3 font-mono text-xs text-foreground/70 transition-colors hover:border-accent hover:text-foreground [@media(pointer:fine)]:h-8"
+          className={BUTTON_OUTLINE_CLASS}
         >
           Add
         </button>

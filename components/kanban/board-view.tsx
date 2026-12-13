@@ -140,7 +140,7 @@ export default function BoardView({
             <button
               type="button"
               onClick={() => setAddingColumn(true)}
-              className="flex h-10 w-full cursor-pointer items-center gap-1.5 rounded-sm border border-dashed border-foreground/20 px-3 font-mono text-xs text-foreground/50 transition-colors hover:border-accent hover:text-foreground"
+              className="flex h-8 w-full cursor-pointer items-center gap-1.5 rounded-sm border border-dashed border-foreground/20 px-3 font-mono text-xs text-foreground/50 transition-colors hover:border-accent hover:text-foreground"
             >
               <IconPlus size={12} />
               <span>Add list</span>

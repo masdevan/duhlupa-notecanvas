@@ -47,7 +47,7 @@ export default function EditableTitle({ value, label, onCommit }: EditableTitleP
           setDraft(null);
         }
       }}
-      className="h-7 min-w-0 flex-1 rounded-sm border border-accent bg-base px-1.5 font-mono text-base text-foreground caret-accent outline-none [@media(pointer:fine)]:text-xs"
+      className="h-7 min-w-0 flex-1 rounded-sm border border-accent bg-base px-1.5 font-mono text-xs text-foreground caret-accent outline-none"
     />
   );
 }

@@ -72,7 +72,7 @@ export default function RecorderPanel({
             type="button"
             aria-label="Cancel recording"
             onClick={onCancel}
-            className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-sm text-foreground/50 transition-colors hover:bg-tab-active hover:text-foreground [@media(pointer:fine)]:h-8 [@media(pointer:fine)]:w-8"
+            className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-sm text-foreground/50 transition-colors hover:bg-tab-active hover:text-foreground"
           >
             <IconClose size={16} />
           </button>

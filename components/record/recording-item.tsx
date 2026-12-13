@@ -44,7 +44,7 @@ export default function RecordingItem({
         type="button"
         aria-label={`${playing ? "Pause" : "Play"} ${recording.name}`}
         onClick={onToggle}
-        className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-accent text-base transition-colors hover:brightness-110 [@media(pointer:fine)]:h-8 [@media(pointer:fine)]:w-8"
+        className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full bg-accent text-base transition-colors hover:brightness-110"
       >
         {playing ? <IconPause size={14} /> : <IconPlay size={14} />}
       </button>
@@ -83,7 +83,7 @@ export default function RecordingItem({
         aria-label={`Download ${recording.name}`}
         disabled={downloadDisabled}
         onClick={onDownload}
-        className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-sm text-foreground/40 transition-colors hover:bg-foreground/10 hover:text-foreground disabled:cursor-default disabled:opacity-30 disabled:hover:bg-transparent [@media(pointer:fine)]:h-8 [@media(pointer:fine)]:w-8"
+        className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-sm text-foreground/40 transition-colors hover:bg-foreground/10 hover:text-foreground disabled:cursor-default disabled:opacity-30 disabled:hover:bg-transparent"
       >
         <IconDownload size={16} />
       </button>
@@ -91,7 +91,7 @@ export default function RecordingItem({
         type="button"
         aria-label={`Delete ${recording.name}`}
         onClick={onDelete}
-        className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-sm text-foreground/40 transition-colors hover:bg-red-500/10 hover:text-red-400 [@media(pointer:fine)]:h-8 [@media(pointer:fine)]:w-8"
+        className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-sm text-foreground/40 transition-colors hover:bg-red-500/10 hover:text-red-400"
       >
         <IconTrash size={16} />
       </button>

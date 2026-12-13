@@ -21,7 +21,7 @@ type LogoFieldProps = {
 };
 
 const BUTTON_CLASS =
-  "h-10 w-full cursor-pointer rounded-sm border border-foreground/15 bg-foreground/[0.05] px-2 font-mono text-xs text-foreground transition-colors hover:border-accent disabled:cursor-default disabled:opacity-40 disabled:hover:border-foreground/15 [@media(pointer:fine)]:h-8";
+  "h-8 w-full cursor-pointer rounded-sm border border-foreground/15 bg-foreground/[0.05] px-2 font-mono text-xs text-foreground transition-colors hover:border-accent disabled:cursor-default disabled:opacity-40 disabled:hover:border-foreground/15";
 const LABEL_CLASS = "mb-1 block font-mono text-[11px] text-foreground/40";
 
 export default function LogoField({

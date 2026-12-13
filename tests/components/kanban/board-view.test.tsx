@@ -378,28 +378,20 @@ describe("BoardView", () => {
       expect(screen.getByLabelText("List To do")).not.toHaveClass("hidden");
     });
 
-    it("starts by touch after holding still", () => {
-      vi.useFakeTimers();
+    it("starts by touch as soon as the finger moves on the list header", () => {
       const props = renderBoard();
       fireEvent.pointerDown(header("To do"), pointer("touch", 10, 10));
-      act(() => {
-        vi.advanceTimersByTime(TOUCH_HOLD_MS + 10);
-      });
+      fireEvent.pointerMove(window, pointer("touch", 12, 10));
+      expect(document.querySelector("[data-column-placeholder]")).toBeNull();
       fireEvent.pointerMove(window, pointer("touch", 700, 10));
+      expect(document.querySelector("[data-column-placeholder]")).not.toBeNull();
       fireEvent.pointerUp(window, pointer("touch", 700, 10));
       expect(props.onReorderColumn).toHaveBeenCalledWith(1, 1);
     });
 
-    it("lets the page scroll when the finger moves before the hold", () => {
-      vi.useFakeTimers();
-      const props = renderBoard();
-      fireEvent.pointerDown(header("To do"), pointer("touch", 10, 10));
-      fireEvent.pointerMove(window, pointer("touch", 10, 60));
-      act(() => {
-        vi.advanceTimersByTime(TOUCH_HOLD_MS + 10);
-      });
-      fireEvent.pointerUp(window, pointer("touch", 700, 10));
-      expect(props.onReorderColumn).not.toHaveBeenCalled();
+    it("keeps the list header from scrolling the board by touch", () => {
+      renderBoard();
+      expect(header("To do")).toHaveClass("touch-none");
     });
 
     it("ignores a press on the list name while it is being edited", () => {

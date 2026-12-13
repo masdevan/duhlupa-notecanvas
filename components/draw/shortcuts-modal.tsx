@@ -2,6 +2,7 @@
 
 import { DRAW_TOOLS } from "./draw-tools";
 import IconClose from "../icons/close";
+import { MODAL_BACKDROP_CLASS } from "../control-classes";
 
 type ShortcutsModalProps = {
   onClose: () => void;
@@ -41,13 +42,13 @@ export default function ShortcutsModal({ onClose }: ShortcutsModalProps) {
   return (
     <div
       onClick={onClose}
-      className="modal-backdrop fixed inset-0 z-70 flex items-center justify-center bg-black/40 backdrop-blur-md"
+      className={`${MODAL_BACKDROP_CLASS} z-70`}
     >
       <div
         role="dialog"
         aria-label="Shortcuts"
         onClick={(event) => event.stopPropagation()}
-        className="modal-panel editor-scroll [scrollbar-gutter:stable_both-edges] max-h-[85dvh] w-[calc(100%-2rem)] max-w-sm overflow-y-auto rounded-sm border border-edge bg-raised p-4 font-mono text-xs shadow-2xl sm:p-5"
+        className="modal-panel editor-scroll [scrollbar-gutter:stable_both-edges] max-h-[85dvh] w-[calc(100%-2rem)] max-w-sm overflow-y-auto rounded-sm border border-edge bg-raised p-4 font-mono text-xs shadow-2xl"
       >
         <div className="mb-3 flex items-center justify-between">
           <h2 className="text-sm text-foreground">Shortcuts</h2>
@@ -55,7 +56,7 @@ export default function ShortcutsModal({ onClose }: ShortcutsModalProps) {
             type="button"
             onClick={onClose}
             aria-label="Close shortcuts"
-            className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-sm text-foreground/50 hover:text-foreground"
+            className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-sm text-foreground/50 hover:text-foreground"
           >
             <IconClose size={14} />
           </button>

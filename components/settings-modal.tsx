@@ -177,7 +177,7 @@ export default function SettingsModal({
           event.stopPropagation();
           setPickerOpen(null);
         }}
-        className={`w-[calc(100%-2rem)] max-w-md rounded-sm border border-edge bg-raised p-4 shadow-2xl sm:p-6 ${
+        className={`w-[calc(100%-2rem)] max-w-md rounded-sm border border-edge bg-raised p-4 shadow-2xl ${
           closing ? "modal-panel-out" : "modal-panel"
         }`}
       >
@@ -186,7 +186,7 @@ export default function SettingsModal({
           <button
             onClick={requestClose}
             aria-label="Close settings"
-            className="flex h-6 w-6 cursor-pointer items-center justify-center rounded text-foreground/50 transition-colors hover:bg-tab-active hover:text-foreground"
+            className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-sm text-foreground/50 transition-colors hover:bg-tab-active hover:text-foreground"
           >
             <IconClose size={14} />
           </button>

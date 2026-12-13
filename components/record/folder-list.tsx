@@ -39,7 +39,7 @@ export default function FolderList({
         <button
           type="button"
           onClick={onCreate}
-          className="flex h-10 cursor-pointer items-center gap-1 rounded-sm border border-accent bg-accent px-4 font-mono text-xs text-base transition-colors hover:brightness-110 [@media(pointer:fine)]:h-8"
+          className="flex h-8 cursor-pointer items-center gap-1 rounded-sm border border-accent bg-accent px-4 font-mono text-xs text-base transition-colors hover:brightness-110"
         >
           <IconPlus size={12} />
           <span>New folder</span>
@@ -82,7 +82,7 @@ export default function FolderList({
                   aria-label={`Download folder ${folder.name}`}
                   disabled={downloadBusy || count === 0}
                   onClick={() => onDownload(folder.id)}
-                  className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-sm text-foreground/40 transition-colors hover:bg-foreground/10 hover:text-foreground disabled:cursor-default disabled:opacity-30 disabled:hover:bg-transparent [@media(pointer:fine)]:h-8 [@media(pointer:fine)]:w-8"
+                  className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-sm text-foreground/40 transition-colors hover:bg-foreground/10 hover:text-foreground disabled:cursor-default disabled:opacity-30 disabled:hover:bg-transparent"
                 >
                   <IconDownload size={16} />
                 </button>
@@ -91,7 +91,7 @@ export default function FolderList({
                 type="button"
                 aria-label={`Delete folder ${folder.name}`}
                 onClick={() => onDelete(folder.id)}
-                className="mr-1 flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-sm text-foreground/40 transition-colors hover:bg-red-500/10 hover:text-red-400 [@media(pointer:fine)]:h-8 [@media(pointer:fine)]:w-8"
+                className="mr-1 flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-sm text-foreground/40 transition-colors hover:bg-red-500/10 hover:text-red-400"
               >
                 <IconTrash size={16} />
               </button>

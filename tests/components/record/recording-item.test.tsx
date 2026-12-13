@@ -139,20 +139,12 @@ describe("RecordingItem", () => {
     expect(props.onToggle).not.toHaveBeenCalled();
   });
 
-  it("uses finger sized buttons", () => {
-    renderItem();
-    expect(screen.getByLabelText("Play Standup")).toHaveClass("h-10", "w-10");
-    expect(screen.getByLabelText("Delete Standup")).toHaveClass("h-10", "w-10");
-    expect(screen.getByLabelText("Download Standup")).toHaveClass("h-10", "w-10");
-  });
-
-  it("shrinks the buttons for a precise pointer", () => {
+  it("uses the same small button size on every screen", () => {
     renderItem();
     for (const label of ["Play Standup", "Download Standup", "Delete Standup"]) {
-      expect(screen.getByLabelText(label)).toHaveClass(
-        "[@media(pointer:fine)]:h-8",
-        "[@media(pointer:fine)]:w-8",
-      );
+      const button = screen.getByLabelText(label);
+      expect(button).toHaveClass("h-8", "w-8");
+      expect(button.className).not.toMatch(/pointer:fine/);
     }
   });
 });

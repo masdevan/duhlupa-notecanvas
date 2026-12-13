@@ -53,7 +53,7 @@ describe("FolderNameModal", () => {
     expect(onCancel).not.toHaveBeenCalled();
   });
 
-  it("keeps finger sized fields and buttons on touch screens of any width", () => {
+  it("keeps fields and buttons the same size on every screen", () => {
     render(<FolderNameModal onSubmit={vi.fn()} onCancel={vi.fn()} />);
     const targets = [
       screen.getByPlaceholderText("Folder name..."),
@@ -61,16 +61,13 @@ describe("FolderNameModal", () => {
       screen.getByText("Create"),
     ];
     for (const target of targets) {
-      expect(target).toHaveClass("h-10", "[@media(pointer:fine)]:h-8");
-      expect(target.className).not.toMatch(/(^|\s)md:h-/);
+      expect(target).toHaveClass("h-8", "text-xs");
+      expect(target.className).not.toMatch(/pointer:fine|(^|\s)md:h-/);
     }
-    expect(targets[0]).toHaveClass("text-base", "[@media(pointer:fine)]:text-xs");
   });
 
-  it("focuses the input and uses a size that stops iOS zooming", () => {
+  it("focuses the input", () => {
     render(<FolderNameModal onSubmit={vi.fn()} onCancel={vi.fn()} />);
-    const input = screen.getByPlaceholderText("Folder name...");
-    expect(input).toHaveFocus();
-    expect(input).toHaveClass("text-base");
+    expect(screen.getByPlaceholderText("Folder name...")).toHaveFocus();
   });
 });

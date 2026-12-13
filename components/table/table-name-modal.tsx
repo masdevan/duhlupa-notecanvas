@@ -1,6 +1,13 @@
 "use client";
 
 import { useState } from "react";
+import {
+  BUTTON_OUTLINE_CLASS,
+  BUTTON_PRIMARY_CLASS,
+  FIELD_CLASS,
+  MODAL_BACKDROP_CLASS,
+  MODAL_PANEL_CLASS,
+} from "../control-classes";
 
 type TableNameModalProps = {
   onSubmit: (name: string) => void;
@@ -20,11 +27,11 @@ export default function TableNameModal({
   return (
     <div
       onClick={onCancel}
-      className="modal-backdrop fixed inset-0 z-70 flex items-center justify-center bg-black/40 backdrop-blur-md"
+      className={`${MODAL_BACKDROP_CLASS} z-70`}
     >
       <div
         onClick={(event) => event.stopPropagation()}
-        className="modal-panel w-[calc(100%-2rem)] max-w-xs rounded-sm border border-edge bg-raised p-5 shadow-2xl"
+        className={`${MODAL_PANEL_CLASS} max-w-xs`}
       >
         <input
           value={name}
@@ -36,18 +43,18 @@ export default function TableNameModal({
           }}
           placeholder="Table name..."
           autoFocus
-          className="h-8 w-full rounded-sm border border-edge bg-base px-3 font-mono text-xs text-foreground caret-accent outline-none placeholder:text-foreground/30 focus:border-accent"
+          className={FIELD_CLASS}
         />
-        <div className="mt-5 flex gap-2">
+        <div className="mt-4 flex gap-2">
           <button
             onClick={onCancel}
-            className="h-8 flex-1 cursor-pointer rounded-sm border border-edge font-mono text-xs text-foreground/50 transition-colors hover:border-accent hover:text-foreground"
+            className={`${BUTTON_OUTLINE_CLASS} flex-1`}
           >
             Cancel
           </button>
           <button
             onClick={submit}
-            className="h-8 flex-1 cursor-pointer rounded-sm bg-accent font-mono text-xs text-base transition-colors hover:brightness-110"
+            className={`${BUTTON_PRIMARY_CLASS} flex-1`}
           >
             Submit
           </button>

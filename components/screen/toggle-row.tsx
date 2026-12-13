@@ -25,7 +25,7 @@ export default function ToggleRow({
       aria-label={label}
       disabled={disabled}
       onClick={() => onChange(!checked)}
-      className="flex h-10 w-full min-w-0 cursor-pointer items-center gap-2 rounded-sm border border-foreground/15 bg-foreground/[0.05] pl-2.5 pr-2 transition-colors hover:border-accent disabled:cursor-default disabled:opacity-40 disabled:hover:border-foreground/15 [@media(pointer:fine)]:h-8"
+      className="flex h-8 w-full min-w-0 cursor-pointer items-center gap-2 rounded-sm border border-foreground/15 bg-foreground/[0.05] pl-2.5 pr-2 transition-colors hover:border-accent disabled:cursor-default disabled:opacity-40 disabled:hover:border-foreground/15"
     >
       <span className={checked ? "text-accent" : "text-foreground/40"}>{icon}</span>
       <span className="min-w-0 flex-1 truncate text-left font-mono text-xs text-foreground">

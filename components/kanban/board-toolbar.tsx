@@ -2,6 +2,7 @@
 
 import IconClose from "../icons/close";
 import { isFilterActive, type CardFilter } from "../../lib/kanban";
+import { FIELD_CLASS } from "../control-classes";
 
 type BoardToolbarProps = {
   filter: CardFilter;
@@ -16,7 +17,7 @@ export default function BoardToolbar({ filter, onChange }: BoardToolbarProps) {
         aria-label="Search cards"
         placeholder="Search cards..."
         onChange={(event) => onChange({ query: event.target.value })}
-        className="h-9 min-w-0 flex-1 rounded-sm border border-edge bg-base px-2 font-mono text-base text-foreground caret-accent outline-none placeholder:text-foreground/30 focus:border-accent sm:max-w-56 [@media(pointer:fine)]:h-7 [@media(pointer:fine)]:text-xs"
+        className={`${FIELD_CLASS} min-w-0 flex-1 sm:max-w-56`}
       />
       {isFilterActive(filter) && (
         <button

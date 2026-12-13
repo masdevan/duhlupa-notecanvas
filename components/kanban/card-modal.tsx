@@ -6,6 +6,15 @@ import IconCopy from "../icons/copy";
 import IconTrash from "../icons/trash";
 import ChecklistEditor from "./checklist-editor";
 import ColorPicker from "./color-picker";
+import {
+  BUTTON_PRIMARY_CLASS,
+  BUTTON_TEXT_CLASS,
+  FIELD_CLASS,
+  ICON_BUTTON_CLASS,
+  MODAL_BACKDROP_CLASS,
+  MODAL_PANEL_CLASS,
+  TEXTAREA_CLASS,
+} from "../control-classes";
 import { type CardPatch } from "../../lib/kanban";
 import type { KanbanCard, KanbanColumn } from "../../lib/types";
 
@@ -22,8 +31,6 @@ type CardModalProps = {
 };
 
 const SECTION_LABEL = "mb-1.5 block font-mono text-[11px] text-foreground/40";
-const FIELD_CLASS =
-  "w-full rounded-sm border border-edge bg-base px-2 font-mono text-base text-foreground caret-accent outline-none placeholder:text-foreground/30 focus:border-accent [@media(pointer:fine)]:text-xs";
 
 export default function CardModal({
   card,
@@ -65,13 +72,13 @@ export default function CardModal({
   return (
     <div
       onClick={close}
-      className="modal-backdrop fixed inset-0 z-60 flex items-end justify-center bg-black/40 backdrop-blur-md sm:items-center"
+      className={`${MODAL_BACKDROP_CLASS} z-60`}
     >
       <div
         role="dialog"
         aria-label="Card details"
         onClick={(event) => event.stopPropagation()}
-        className="modal-panel editor-scroll max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-t-md border border-edge bg-raised p-4 shadow-2xl sm:w-[calc(100%-2rem)] sm:rounded-sm sm:p-5"
+        className={`${MODAL_PANEL_CLASS} editor-scroll max-h-[85dvh] max-w-md overflow-y-auto`}
       >
         <div className="flex items-start gap-2">
           <input
@@ -79,19 +86,19 @@ export default function CardModal({
             aria-label="Card title"
             onChange={(event) => setTitle(event.target.value)}
             onBlur={commitText}
-            className="h-10 min-w-0 flex-1 rounded-sm border border-transparent bg-transparent px-2 font-mono text-base text-foreground caret-accent outline-none hover:border-edge focus:border-accent"
+            className="h-8 min-w-0 flex-1 rounded-sm border border-transparent bg-transparent px-3 font-mono text-sm text-foreground caret-accent outline-none hover:border-edge focus:border-accent"
           />
           <button
             type="button"
             aria-label="Close card"
             onClick={close}
-            className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-sm text-foreground/50 transition-colors hover:bg-foreground/10 hover:text-foreground"
+            className={`${ICON_BUTTON_CLASS} text-foreground/50 hover:bg-foreground/10 hover:text-foreground`}
           >
             <IconClose size={14} />
           </button>
         </div>
 
-        <div className="mt-4 space-y-5">
+        <div className="mt-4 space-y-4">
           <div className="grid grid-cols-2 gap-3">
             <label className="block min-w-0">
               <span className={SECTION_LABEL}>List</span>
@@ -99,7 +106,7 @@ export default function CardModal({
                 value={columnId}
                 aria-label="Card list"
                 onChange={(event) => onMove(Number(event.target.value))}
-                className={`${FIELD_CLASS} h-10 [@media(pointer:fine)]:h-8`}
+                className={FIELD_CLASS}
               >
                 {columns.map((column) => (
                   <option key={column.id} value={column.id}>
@@ -118,14 +125,14 @@ export default function CardModal({
                   onChange={(event) =>
                     onChange({ dueDate: event.target.value || null })
                   }
-                  className={`${FIELD_CLASS} h-10 min-w-0 flex-1 scheme-dark [@media(pointer:fine)]:h-8`}
+                  className={`${FIELD_CLASS} min-w-0 flex-1 scheme-dark`}
                 />
                 {card.dueDate && (
                   <button
                     type="button"
                     aria-label="Clear due date"
                     onClick={() => onChange({ dueDate: null })}
-                    className="flex h-10 w-8 shrink-0 cursor-pointer items-center justify-center rounded-sm text-foreground/40 transition-colors hover:bg-foreground/10 hover:text-foreground [@media(pointer:fine)]:h-8"
+                    className={`${ICON_BUTTON_CLASS} text-foreground/40 hover:bg-foreground/10 hover:text-foreground`}
                   >
                     <IconClose size={12} />
                   </button>
@@ -150,7 +157,7 @@ export default function CardModal({
               placeholder="Add a description..."
               onChange={(event) => setDescription(event.target.value)}
               onBlur={commitText}
-              className={`${FIELD_CLASS} resize-y py-2`}
+              className={`${TEXTAREA_CLASS} resize-y`}
             />
           </label>
 
@@ -163,13 +170,13 @@ export default function CardModal({
           </div>
         </div>
 
-        <div className="mt-6 flex justify-between gap-2 border-t border-edge pt-4">
+        <div className="mt-5 flex justify-between gap-2 border-t border-edge pt-4">
           <div className="flex gap-1">
             <button
               type="button"
               aria-label="Delete card"
               onClick={onDelete}
-              className="flex h-10 cursor-pointer items-center gap-1.5 rounded-sm px-3 font-mono text-xs text-red-400 transition-colors hover:bg-red-500/10 [@media(pointer:fine)]:h-8"
+              className={`${BUTTON_TEXT_CLASS} text-red-400 hover:bg-red-500/10`}
             >
               <IconTrash size={14} />
               <span>Delete</span>
@@ -178,7 +185,7 @@ export default function CardModal({
               type="button"
               aria-label="Duplicate card"
               onClick={() => onDuplicate(getTextPatch())}
-              className="flex h-10 cursor-pointer items-center gap-1.5 rounded-sm px-3 font-mono text-xs text-foreground/70 transition-colors hover:bg-foreground/10 hover:text-foreground [@media(pointer:fine)]:h-8"
+              className={`${BUTTON_TEXT_CLASS} text-foreground/70 hover:bg-foreground/10 hover:text-foreground`}
             >
               <IconCopy size={14} />
               <span>Duplicate</span>
@@ -187,7 +194,7 @@ export default function CardModal({
           <button
             type="button"
             onClick={close}
-            className="h-10 cursor-pointer rounded-sm bg-accent px-5 font-mono text-xs text-base transition-colors hover:brightness-110 [@media(pointer:fine)]:h-8"
+            className={`${BUTTON_PRIMARY_CLASS} px-5`}
           >
             Done
           </button>

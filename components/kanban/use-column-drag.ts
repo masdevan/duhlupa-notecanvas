@@ -3,8 +3,6 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent, type RefObject } from "react";
 import {
   DRAG_START_DISTANCE,
-  TOUCH_CANCEL_DISTANCE,
-  TOUCH_HOLD_MS,
   findColumnIndex,
   getAutoScrollSpeed,
   type ColumnSlot,
@@ -23,11 +21,9 @@ export type ColumnDrag = {
 type PendingDrag = {
   columnId: number;
   pointerId: number;
-  pointerType: string;
   startX: number;
   startY: number;
   element: HTMLElement;
-  holdTimer: number | null;
 };
 
 type UseColumnDragOptions = {
@@ -44,10 +40,6 @@ function measureColumns(container: HTMLElement): ColumnSlot[] {
       return { id: Number(element.dataset.columnId), left: rect.left, right: rect.right };
     },
   );
-}
-
-function preventDefault(event: Event) {
-  event.preventDefault();
 }
 
 export function useColumnDrag({ containerRef, onDrop }: UseColumnDragOptions) {
@@ -95,10 +87,6 @@ export function useColumnDrag({ containerRef, onDrop }: UseColumnDragOptions) {
   }, [containerRef, updateIndex]);
 
   const stop = useCallback(() => {
-    const pending = pendingRef.current;
-    if (pending?.holdTimer != null) {
-      window.clearTimeout(pending.holdTimer);
-    }
     pendingRef.current = null;
     dragRef.current = null;
     setDrag(null);
@@ -114,10 +102,6 @@ export function useColumnDrag({ containerRef, onDrop }: UseColumnDragOptions) {
     if (!pending) {
       return;
     }
-    if (pending.holdTimer !== null) {
-      window.clearTimeout(pending.holdTimer);
-      pending.holdTimer = null;
-    }
     const rect = pending.element.getBoundingClientRect();
     const { x, y } = pointerRef.current;
     dragRef.current = {
@@ -129,7 +113,6 @@ export function useColumnDrag({ containerRef, onDrop }: UseColumnDragOptions) {
       width: rect.width,
       index: 0,
     };
-    window.addEventListener("touchmove", preventDefault, { passive: false });
     updateIndex();
     const loop = () => {
       scrollNearEdges();
@@ -156,16 +139,11 @@ export function useColumnDrag({ containerRef, onDrop }: UseColumnDragOptions) {
       const pending: PendingDrag = {
         columnId,
         pointerId: event.pointerId,
-        pointerType: event.pointerType,
         startX: event.clientX,
         startY: event.clientY,
         element: column,
-        holdTimer: null,
       };
       pendingRef.current = pending;
-      if (pending.pointerType === "touch") {
-        pending.holdTimer = window.setTimeout(startDragging, TOUCH_HOLD_MS);
-      }
 
       const handleMove = (moveEvent: globalThis.PointerEvent) => {
         if (moveEvent.pointerId !== pending.pointerId) {
@@ -180,11 +158,7 @@ export function useColumnDrag({ containerRef, onDrop }: UseColumnDragOptions) {
           moveEvent.clientX - pending.startX,
           moveEvent.clientY - pending.startY,
         );
-        if (pending.pointerType === "touch") {
-          if (distance > TOUCH_CANCEL_DISTANCE) {
-            stop();
-          }
-        } else if (distance >= DRAG_START_DISTANCE) {
+        if (distance >= DRAG_START_DISTANCE) {
           startDragging();
         }
       };
@@ -219,7 +193,6 @@ export function useColumnDrag({ containerRef, onDrop }: UseColumnDragOptions) {
         window.removeEventListener("pointerup", handleUp);
         window.removeEventListener("pointercancel", stop);
         window.removeEventListener("keydown", handleKey);
-        window.removeEventListener("touchmove", preventDefault);
         stopRef.current = () => {};
       };
     },

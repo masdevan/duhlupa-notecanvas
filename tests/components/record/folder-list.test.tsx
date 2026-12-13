@@ -75,12 +75,9 @@ describe("FolderList", () => {
     expect(props.onOpen).not.toHaveBeenCalled();
   });
 
-  it("uses finger sized buttons", () => {
+  it("uses the same small button size as the rest of the app", () => {
     renderList();
-    expect(screen.getByLabelText("Delete folder Meetings")).toHaveClass(
-      "h-10",
-      "w-10",
-    );
+    expect(screen.getByLabelText("Delete folder Meetings")).toHaveClass("h-8", "w-8");
   });
 
   it("gives each folder a background and border that stand out from the page", () => {
@@ -96,11 +93,11 @@ describe("FolderList", () => {
     expect(card).toHaveClass("hover:bg-foreground/[0.08]", "hover:border-accent");
   });
 
-  it("keeps a finger sized create button on touch screens of any width", () => {
+  it("keeps the create button the same size on every screen", () => {
     renderList([]);
     const button = screen.getByRole("button", { name: "New folder" });
-    expect(button).toHaveClass("h-10", "[@media(pointer:fine)]:h-8");
-    expect(button.className).not.toMatch(/(^|\s)md:h-/);
+    expect(button).toHaveClass("h-8");
+    expect(button.className).not.toMatch(/pointer:fine|(^|\s)md:h-/);
   });
 
   it("downloads the clicked folder", () => {

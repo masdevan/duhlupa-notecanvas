@@ -22,7 +22,7 @@ export default function ClipPlayerModal({ clip, onClose }: ClipPlayerModalProps)
         role="dialog"
         aria-label={clip.name}
         onClick={(event) => event.stopPropagation()}
-        className="modal-panel w-[calc(100%-1.5rem)] max-w-3xl rounded-sm border border-edge bg-raised p-3 shadow-2xl"
+        className="modal-panel w-[calc(100%-2rem)] max-w-3xl rounded-sm border border-edge bg-raised p-4 shadow-2xl"
       >
         <div className="mb-2 flex items-center gap-2">
           <p className="min-w-0 flex-1 truncate font-mono text-xs text-foreground">
@@ -32,7 +32,7 @@ export default function ClipPlayerModal({ clip, onClose }: ClipPlayerModalProps)
             type="button"
             aria-label="Close player"
             onClick={onClose}
-            className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-sm text-foreground/50 transition-colors hover:bg-tab-active hover:text-foreground [@media(pointer:fine)]:h-8 [@media(pointer:fine)]:w-8"
+            className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-sm text-foreground/50 transition-colors hover:bg-tab-active hover:text-foreground"
           >
             <IconClose size={16} />
           </button>

@@ -117,7 +117,7 @@ export default function Column({
             event.preventDefault();
           }
         }}
-        className="flex cursor-grab items-center gap-1 px-1.5 pt-1.5 [-webkit-touch-callout:none]"
+        className="flex cursor-grab touch-none select-none items-center gap-1 px-1.5 pt-1.5 [-webkit-touch-callout:none]"
       >
         <EditableTitle
           value={column.name}
@@ -161,7 +161,7 @@ export default function Column({
             type="button"
             aria-label={`Add card to ${column.name}`}
             onClick={() => setComposing(true)}
-            className="flex h-9 w-full cursor-pointer items-center gap-1.5 rounded-sm px-2 font-mono text-xs text-foreground/50 transition-colors hover:bg-foreground/[0.06] hover:text-foreground [@media(pointer:fine)]:h-8"
+            className="flex h-8 w-full cursor-pointer items-center gap-1.5 rounded-sm px-2 font-mono text-xs text-foreground/50 transition-colors hover:bg-foreground/[0.06] hover:text-foreground"
           >
             <IconPlus size={12} />
             <span>Add card</span>
