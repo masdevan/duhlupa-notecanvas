@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import ConfirmDialog from "../confirm-dialog";
+import { usePersistedId } from "../use-persisted-id";
 import FolderList from "../record/folder-list";
 import FolderNameModal from "../record/folder-name-modal";
 import GalleryGrid from "./gallery-grid";
@@ -39,7 +40,7 @@ export default function Gallery() {
     initialGalleryManifest,
   );
   const [ready, setReady] = useState(false);
-  const [folderId, setFolderId] = useState<number | null>(null);
+  const { id: folderId, setId: setFolderId, restore } = usePersistedId("gallery-folder");
   const [nameModalOpen, setNameModalOpen] = useState(false);
   const [pendingFolderId, setPendingFolderId] = useState<number | null>(null);
   const [downloading, setDownloading] = useState(false);
@@ -61,10 +62,12 @@ export default function Gallery() {
 
   useEffect(() => {
     initStorage().then(() => {
-      setManifest(initialGalleryManifest());
+      const loaded = initialGalleryManifest();
+      setManifest(loaded);
+      restore((id) => loaded.folders.some((entry) => entry.id === id));
       setReady(true);
     });
-  }, []);
+  }, [restore]);
 
   useEffect(() => {
     function handleReload() {

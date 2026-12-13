@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import ConfirmDialog from "../confirm-dialog";
+import { usePersistedId } from "../use-persisted-id";
 import FolderList from "./folder-list";
 import FolderNameModal from "./folder-name-modal";
 import RecorderPanel, { type RecorderStatus } from "./recorder-panel";
@@ -48,7 +49,7 @@ const ERROR_MESSAGES: Record<RecorderErrorCode, string> = {
 export default function RecordView() {
   const [state, setState] = useState<RecordingsState>(defaultRecordingsState);
   const [ready, setReady] = useState(false);
-  const [folderId, setFolderId] = useState<number | null>(null);
+  const { id: folderId, setId: setFolderId, restore } = usePersistedId("record-folder");
   const [nameModalOpen, setNameModalOpen] = useState(false);
   const [pendingFolderId, setPendingFolderId] = useState<number | null>(null);
   const [pendingRecordingId, setPendingRecordingId] = useState<number | null>(
@@ -74,10 +75,12 @@ export default function RecordView() {
 
   useEffect(() => {
     initStorage().then(() => {
-      setState(initialRecordingsState());
+      const loaded = initialRecordingsState();
+      setState(loaded);
+      restore((id) => loaded.folders.some((entry) => entry.id === id));
       setReady(true);
     });
-  }, []);
+  }, [restore]);
 
   useEffect(() => {
     function reload() {
@@ -95,7 +98,7 @@ export default function RecordView() {
     }
     window.addEventListener("duhlupa-data-changed", reload);
     return () => window.removeEventListener("duhlupa-data-changed", reload);
-  }, [stopPlayback]);
+  }, [stopPlayback, setFolderId]);
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {

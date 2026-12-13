@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import {
   addImages,
   emptyFolderManifest,
@@ -183,6 +183,28 @@ describe("Gallery", () => {
       expect(screen.getByLabelText("Open folder Empty")).toHaveTextContent("0 images");
       expect(screen.getByLabelText("Download folder Default")).toBeEnabled();
       expect(screen.getByLabelText("Download folder Empty")).toBeDisabled();
+    });
+
+    it("stays in the open folder after a refresh", async () => {
+      const manifest = addGalleryEntries(
+        addGalleryEntries(addGalleryFolder(emptyFolderManifest(), "Other", 2), 1, [1]),
+        2,
+        [2],
+      );
+      await renderFolders(
+        manifest,
+        [1, 2].map((id) => ({ id, name: `i${id}.png`, type: "image/png", dataUrl: PNG })),
+      );
+      fireEvent.click(screen.getByLabelText("Open folder Other"));
+      expect(await screen.findByLabelText("Back to folders")).toBeInTheDocument();
+      cleanup();
+      render(<Gallery />);
+      expect(await screen.findByLabelText("Back to folders")).toBeInTheDocument();
+      expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("Other");
+      fireEvent.click(screen.getByLabelText("Back to folders"));
+      cleanup();
+      render(<Gallery />);
+      expect(await screen.findByLabelText("Open folder Other")).toBeInTheDocument();
     });
 
     it("only shows the images of the open folder", async () => {

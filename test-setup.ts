@@ -37,5 +37,6 @@ Object.defineProperty(HTMLCanvasElement.prototype, "getContext", {
 
 afterEach(() => {
   cleanup();
+  sessionStorage.clear();
   (globalThis as Record<string, unknown>).__intersectionObservers = [];
 });

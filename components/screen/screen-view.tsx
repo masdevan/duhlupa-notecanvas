@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import ConfirmDialog from "../confirm-dialog";
+import { usePersistedId } from "../use-persisted-id";
 import FolderList from "../record/folder-list";
 import FolderNameModal from "../record/folder-name-modal";
 import CapturePanel from "./capture-panel";
@@ -63,7 +64,7 @@ export default function ScreenView() {
   );
   const [ready, setReady] = useState(false);
   const [creating, setCreating] = useState(false);
-  const [folderId, setFolderId] = useState<number | null>(null);
+  const { id: folderId, setId: setFolderId, restore } = usePersistedId("screen-folder");
   const [nameModalOpen, setNameModalOpen] = useState(false);
   const [pendingFolderId, setPendingFolderId] = useState<number | null>(null);
   const [status, setStatus] = useState<CaptureStatus>("idle");
@@ -98,11 +99,13 @@ export default function ScreenView() {
 
   useEffect(() => {
     initStorage().then(() => {
-      setState(initialVideosState());
+      const loaded = initialVideosState();
+      setState(loaded);
       setSettings(loadCaptureSettings());
+      restore((id) => loaded.folders.some((entry) => entry.id === id));
       setReady(true);
     });
-  }, []);
+  }, [restore]);
 
   useEffect(() => {
     function reload() {
