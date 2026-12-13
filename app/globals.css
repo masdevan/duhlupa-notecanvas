@@ -39,19 +39,31 @@ textarea {
   caret-color: var(--color-accent);
 }
 
-@keyframes wave-slide {
-  from {
-    transform: translateX(0);
-  }
-  to {
-    transform: translateX(-50%);
-  }
+@font-face {
+  font-family: "Anton";
+  src: url(/fonts/anton.woff2) format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: block;
 }
 
-.wave-animate {
-  animation-name: wave-slide;
-  animation-timing-function: linear;
-  animation-iteration-count: infinite;
+.landing-display {
+  font-family: "Anton", Impact, "Arial Narrow", sans-serif;
+  font-weight: 400;
+  text-transform: uppercase;
+  letter-spacing: 0.01em;
+  line-height: 0.95;
+}
+
+.landing-outline {
+  color: transparent;
+  -webkit-text-stroke: 1.5px var(--landing-stroke, rgba(255, 255, 255, 0.4));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .landing-hidden {
+    opacity: 0;
+  }
 }
 
 .no-scrollbar {
