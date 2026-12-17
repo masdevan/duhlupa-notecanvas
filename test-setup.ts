@@ -35,8 +35,24 @@ Object.defineProperty(HTMLCanvasElement.prototype, "getContext", {
   value: () => null,
 });
 
-afterEach(() => {
+const originalBack = window.history.back.bind(window.history);
+let pendingTraversals: Promise<void>[] = [];
+
+window.history.back = () => {
+  pendingTraversals.push(
+    new Promise<void>((resolve) => {
+      window.addEventListener("popstate", () => resolve(), { once: true });
+      setTimeout(resolve, 100);
+    }),
+  );
+  originalBack();
+};
+
+afterEach(async () => {
   cleanup();
+  await Promise.all(pendingTraversals);
+  pendingTraversals = [];
   sessionStorage.clear();
+  window.history.replaceState(null, "");
   (globalThis as Record<string, unknown>).__intersectionObservers = [];
 });

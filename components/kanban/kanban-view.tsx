@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import ConfirmDialog from "../confirm-dialog";
-import { usePersistedId } from "../use-persisted-id";
+import { useHistoryId } from "../use-history-id";
 import BoardList from "./board-list";
 import BoardView from "./board-view";
 import CardModal from "./card-modal";
@@ -51,8 +51,8 @@ const NO_FILTER: CardFilter = { query: "" };
 
 export default function KanbanView() {
   const [state, setState] = useState<KanbanState>(defaultKanbanState);
-  const { id: boardId, setId: setBoardId, restore } = usePersistedId("kanban-board");
-  const [cardId, setCardId] = useState<number | null>(null);
+  const { id: boardId, setId: setBoardId, restore } = useHistoryId("kanban-board", true);
+  const { id: cardId, setId: setCardId } = useHistoryId("kanban-card");
   const [nameDialog, setNameDialog] = useState<NameDialog>(null);
   const [pending, setPending] = useState<PendingDelete | null>(null);
   const [filter, setFilter] = useState<CardFilter>(NO_FILTER);

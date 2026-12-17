@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import ConfirmDialog from "../confirm-dialog";
-import { usePersistedId } from "../use-persisted-id";
+import { useHistoryId } from "../use-history-id";
 import FolderList from "../record/folder-list";
 import FolderNameModal from "../record/folder-name-modal";
 import GalleryGrid from "./gallery-grid";
@@ -40,12 +40,12 @@ export default function Gallery() {
     initialGalleryManifest,
   );
   const [ready, setReady] = useState(false);
-  const { id: folderId, setId: setFolderId, restore } = usePersistedId("gallery-folder");
+  const { id: folderId, setId: setFolderId, restore } = useHistoryId("gallery-folder", true);
   const [nameModalOpen, setNameModalOpen] = useState(false);
   const [pendingFolderId, setPendingFolderId] = useState<number | null>(null);
   const [downloading, setDownloading] = useState(false);
   const [downloadError, setDownloadError] = useState<string | null>(null);
-  const [previewId, setPreviewId] = useState<number | null>(null);
+  const { id: previewId, setId: setPreviewId } = useHistoryId("gallery-viewer");
   const [pendingDeleteId, setPendingDeleteId] = useState<number | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 

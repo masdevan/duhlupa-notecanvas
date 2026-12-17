@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import ConfirmDialog from "../confirm-dialog";
-import { usePersistedId } from "../use-persisted-id";
+import { useHistoryId } from "../use-history-id";
 import FolderList from "./folder-list";
 import FolderNameModal from "./folder-name-modal";
 import RecorderPanel, { type RecorderStatus } from "./recorder-panel";
@@ -49,7 +49,7 @@ const ERROR_MESSAGES: Record<RecorderErrorCode, string> = {
 export default function RecordView() {
   const [state, setState] = useState<RecordingsState>(defaultRecordingsState);
   const [ready, setReady] = useState(false);
-  const { id: folderId, setId: setFolderId, restore } = usePersistedId("record-folder");
+  const { id: folderId, setId: setFolderId, restore } = useHistoryId("record-folder", true);
   const [nameModalOpen, setNameModalOpen] = useState(false);
   const [pendingFolderId, setPendingFolderId] = useState<number | null>(null);
   const [pendingRecordingId, setPendingRecordingId] = useState<number | null>(

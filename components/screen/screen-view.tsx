@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import ConfirmDialog from "../confirm-dialog";
-import { usePersistedId } from "../use-persisted-id";
+import { useHistoryId } from "../use-history-id";
 import FolderList from "../record/folder-list";
 import FolderNameModal from "../record/folder-name-modal";
 import CapturePanel from "./capture-panel";
@@ -64,7 +64,7 @@ export default function ScreenView() {
   );
   const [ready, setReady] = useState(false);
   const [creating, setCreating] = useState(false);
-  const { id: folderId, setId: setFolderId, restore } = usePersistedId("screen-folder");
+  const { id: folderId, setId: setFolderId, restore } = useHistoryId("screen-folder", true);
   const [nameModalOpen, setNameModalOpen] = useState(false);
   const [pendingFolderId, setPendingFolderId] = useState<number | null>(null);
   const [status, setStatus] = useState<CaptureStatus>("idle");
@@ -74,7 +74,7 @@ export default function ScreenView() {
   const [error, setError] = useState<string | null>(null);
   const [downloading, setDownloading] = useState(false);
   const [downloadError, setDownloadError] = useState<string | null>(null);
-  const [playingClipId, setPlayingClipId] = useState<number | null>(null);
+  const { id: playingClipId, setId: setPlayingClipId } = useHistoryId("screen-player");
   const [pendingClipId, setPendingClipId] = useState<number | null>(null);
   const activeRecordingRef = useRef<ActiveVideoRecording | null>(null);
   const stopRecordRef = useRef<() => void>(() => {});
