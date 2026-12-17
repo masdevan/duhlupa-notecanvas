@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { BUTTON_PRIMARY_CLASS, FIELD_CLASS } from "../control-classes";
+import { BUTTON_PRIMARY_CLASS, FIELD_BOX_CLASS } from "../control-classes";
 
 type TableEmptyStateProps = {
   onCreate: (name: string) => void;
@@ -25,7 +25,7 @@ export default function TableEmptyState({ onCreate }: TableEmptyStateProps) {
           }
         }}
         placeholder="Table name..."
-        className={`${FIELD_CLASS} w-56`}
+        className={`${FIELD_BOX_CLASS} w-56`}
       />
       <button
         onClick={submit}

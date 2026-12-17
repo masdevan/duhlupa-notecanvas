@@ -7,7 +7,9 @@ export const MODAL_PANEL_CLASS =
 const FIELD_BASE_CLASS =
   "rounded-sm border border-edge bg-base px-3 font-mono text-xs text-foreground caret-accent outline-none placeholder:text-foreground/30 focus:border-accent";
 
-export const FIELD_CLASS = `h-8 w-full ${FIELD_BASE_CLASS}`;
+export const FIELD_BOX_CLASS = `h-8 ${FIELD_BASE_CLASS}`;
+
+export const FIELD_CLASS = `${FIELD_BOX_CLASS} w-full`;
 
 export const TEXTAREA_CLASS = `w-full resize-none py-2 ${FIELD_BASE_CLASS}`;
 
